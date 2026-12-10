@@ -1,0 +1,21 @@
+// Barrel de modelos. Importa este archivo en lugar de los individuales.
+export 'syncable_entity.dart';
+export 'usuario.dart';
+export 'ubicacion.dart';
+export 'mantenimiento.dart';
+export 'recordatorio.dart';
+export 'repuesto.dart';
+export 'producto.dart';
+export 'contacto.dart';
+export 'punto_muestreo.dart';
+export 'nota.dart';
+export 'borrado.dart';
+export 'ppcl/ppcl_punto_terminal.dart';
+export 'ppcl/ppcl_apertura_semanal.dart';
+export 'ppcl/ppcl_purga_acumulador.dart';
+export 'ppcl/ppcl_turbidez.dart';
+export 'ppcl/ppcl_cloro_ph.dart';
+export 'ppcl/ppcl_purga_mensual.dart';
+export 'ppcl/ppcl_deposito_afch.dart';
+export 'ppcl/ppcl_acumulador_retorno.dart';
+export 'ppcl/ppcl_incendios.dart';
