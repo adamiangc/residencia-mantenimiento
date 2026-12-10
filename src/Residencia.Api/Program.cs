@@ -45,6 +45,8 @@ builder.Services.AddScoped<IContactoRepository, ContactoRepository>();
 // ---------- 3.5 ----------
 builder.Services.AddScoped<IPuntoMuestreoRepository, PuntoMuestreoRepository>();
 builder.Services.AddScoped<INotaRepository, NotaRepository>();
+// ---------- 3.7 ----------
+builder.Services.AddScoped<ISyncService, SyncService>();
 
 builder.Services.AddValidatorsFromAssemblyContaining<Program>();
 
