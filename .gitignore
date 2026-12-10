@@ -1,0 +1,37 @@
+# .NET
+bin/
+obj/
+*.user
+.vs/
+
+# Bases de datos y backups locales
+*.db
+*.db-wal
+*.db-shm
+/data/
+/backups/
+
+# Flutter / Dart
+mobile/.dart_tool/
+mobile/.flutter-plugins
+mobile/.flutter-plugins-dependencies
+mobile/build/
+mobile/android/.gradle/
+mobile/android/local.properties
+mobile/android/key.properties
+mobile/ios/Pods/
+
+# Secretos
+appsettings.Production.json
+*.pfx
+*.keystore
+*.jks
+.env
+
+# Sistema
+Thumbs.db
+.DS_Store
+
+# Logs
+logs/
+*.log
