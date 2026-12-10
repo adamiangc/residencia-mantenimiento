@@ -1,0 +1,23 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "API (Residencia.Api)",
+      "type": "dotnet",
+      "request": "launch",
+      "projectPath": "${workspaceFolder}/src/Residencia.Api/Residencia.Api.csproj"
+    },
+    {
+      "name": "WPF (Residencia.Desktop)",
+      "type": "dotnet",
+      "request": "launch",
+      "projectPath": "${workspaceFolder}/src/Residencia.Desktop/Residencia.Desktop.csproj"
+    },
+    {
+      "name": "Tests API",
+      "type": "dotnet",
+      "request": "launch",
+      "projectPath": "${workspaceFolder}/tests/Residencia.Api.Tests/Residencia.Api.Tests.csproj"
+    }
+  ]
+}
