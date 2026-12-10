@@ -1,56 +1,125 @@
-using Residencia.Api.Contracts;
+using System.Text;
+using System.Threading.RateLimiting;
+using FluentValidation;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi.Models;
+using Residencia.Api.Auth;
 using Residencia.Api.Data;
 using Residencia.Api.Middleware;
+using Residencia.Api.Services;
 using Residencia.Api.Sync;
 using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// ---------- Serilog ----------
 builder.Host.UseSerilog((ctx, _, lc) => lc
     .ReadFrom.Configuration(ctx.Configuration)
     .Enrich.FromLogContext()
     .WriteTo.Console()
-    .WriteTo.File(
-        "logs/api-.log",
+    .WriteTo.File("logs/api-.log",
         rollingInterval: RollingInterval.Day,
-        retainedFileCountLimit: 14,
-        shared: true));
+        retainedFileCountLimit: 14, shared: true));
 
-// ---------- Servicios ----------
+builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection(JwtOptions.SectionName));
+
+// --- 3.1 ---
 builder.Services.AddSingleton<IDatabaseService, DatabaseService>();
 builder.Services.AddSingleton<ISyncClock, SyncClock>();
 
-builder.Services.AddControllers()
-    .AddJsonOptions(o =>
-    {
-        o.JsonSerializerOptions.PropertyNamingPolicy =
-            System.Text.Json.JsonNamingPolicy.CamelCase;
-        o.JsonSerializerOptions.DefaultIgnoreCondition =
-            System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull;
-    });
+// --- 3.2 ---
+builder.Services.AddScoped<IUsuarioRepository, UsuarioRepository>();
+builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddSingleton<IJwtTokenService, JwtTokenService>();
 
+// --- 3.3 ---
+builder.Services.AddScoped<IUbicacionRepository, UbicacionRepository>();
+builder.Services.AddScoped<IMantenimientoRepository, MantenimientoRepository>();
+builder.Services.AddScoped<IRecordatorioRepository, RecordatorioRepository>();
+
+// ---------- 3.5 ----------
+builder.Services.AddScoped<IPuntoMuestreoRepository, PuntoMuestreoRepository>();
+builder.Services.AddScoped<INotaRepository, NotaRepository>();
+
+builder.Services.AddValidatorsFromAssemblyContaining<Program>();
+
+// --- JWT ---
+var jwtOptions = builder.Configuration.GetSection(JwtOptions.SectionName).Get<JwtOptions>()
+    ?? new JwtOptions();
+if (string.IsNullOrWhiteSpace(jwtOptions.Secret) || jwtOptions.Secret.Length < 32)
+    throw new InvalidOperationException(
+        "Auth:Jwt:Secret no configurado. Ejecuta:\n" +
+        "  dotnet user-secrets set \"Auth:Jwt:Secret\" \"<clave>\" --project src/Residencia.Api");
+
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(o =>
+    {
+        o.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidateAudience = true,
+            ValidateLifetime = true,
+            ValidateIssuerSigningKey = true,
+            ValidIssuer = jwtOptions.Issuer,
+            ValidAudience = jwtOptions.Audience,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtOptions.Secret)),
+            ClockSkew = TimeSpan.FromMinutes(1),
+        };
+    });
+builder.Services.AddAuthorization();
+
+// --- Rate limiting ---
+builder.Services.AddRateLimiter(o =>
+{
+    o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    o.AddPolicy("login", ctx =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 5,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+            }));
+});
+
+builder.Services.AddControllers().AddJsonOptions(o =>
+{
+    o.JsonSerializerOptions.PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase;
+    o.JsonSerializerOptions.DefaultIgnoreCondition =
+        System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull;
+});
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(o =>
 {
-    o.SwaggerDoc("v1", new Microsoft.OpenApi.Models.OpenApiInfo
+    o.SwaggerDoc("v1", new OpenApiInfo
     {
         Title = "Residencia Virgen de las Nieves — API de mantenimiento",
         Version = "v2.0",
         Description = "API REST del Sistema de Gestión de Mantenimiento."
     });
+    var s = new OpenApiSecurityScheme
+    {
+        Name = "Authorization",
+        Description = "Token JWT (sin 'Bearer ').",
+        In = ParameterLocation.Header,
+        Type = SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT",
+        Reference = new OpenApiReference { Type = ReferenceType.SecurityScheme, Id = "Bearer" }
+    };
+    o.AddSecurityDefinition("Bearer", s);
+    o.AddSecurityRequirement(new OpenApiSecurityRequirement { [s] = Array.Empty<string>() });
 });
 
 builder.Services.AddCors(o => o.AddDefaultPolicy(p => p
     .WithOrigins("http://localhost:9888", "http://localhost:5173")
-    .AllowAnyHeader()
-    .AllowAnyMethod()));
-
+    .AllowAnyHeader().AllowAnyMethod()));
 builder.Services.AddHealthChecks();
 
 var app = builder.Build();
 
-// ---------- Pipeline ----------
 app.UseMiddleware<ErrorHandlingMiddleware>();
 app.UseSerilogRequestLogging();
 
@@ -70,15 +139,21 @@ else
 }
 
 app.UseCors();
+app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
+
 app.MapControllers();
 app.MapHealthChecks("/health");
-
 app.MapGet("/", () => Results.Json(new
 {
     name = "Residencia API",
     version = "2.0.0",
     status = "ok"
 }));
+
+try { await AdminSeeder.SeedAsync(app.Services); }
+catch (Exception ex) { app.Logger.LogError(ex, "Error en el seed."); }
 
 var db = app.Services.GetRequiredService<IDatabaseService>();
 app.Logger.LogInformation("API arrancada. Pro={Pro}  Ppcl={Ppcl}", db.ProPath, db.PpclPath);
