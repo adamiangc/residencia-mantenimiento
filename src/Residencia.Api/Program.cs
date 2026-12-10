@@ -38,6 +38,10 @@ builder.Services.AddScoped<IUbicacionRepository, UbicacionRepository>();
 builder.Services.AddScoped<IMantenimientoRepository, MantenimientoRepository>();
 builder.Services.AddScoped<IRecordatorioRepository, RecordatorioRepository>();
 
+// ---------- 3.4 ----------
+builder.Services.AddScoped<IRepuestoRepository, RepuestoRepository>();
+builder.Services.AddScoped<IProductoRepository, ProductoRepository>();
+builder.Services.AddScoped<IContactoRepository, ContactoRepository>();
 // ---------- 3.5 ----------
 builder.Services.AddScoped<IPuntoMuestreoRepository, PuntoMuestreoRepository>();
 builder.Services.AddScoped<INotaRepository, NotaRepository>();
