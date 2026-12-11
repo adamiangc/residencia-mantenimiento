@@ -29,13 +29,13 @@ public sealed class BackupService : IBackupService
     public async Task<string> CreateAsync(string actor, CancellationToken ct = default)
     {
         await _gate.WaitAsync(ct);
-        try { return await CreateInternalAsync(actor, ct); }
+        try { return await CreateInternalAsync(actor, ct, "residencia"); }
         finally { _gate.Release(); }
     }
 
-    private async Task<string> CreateInternalAsync(string actor, CancellationToken ct)
+    private async Task<string> CreateInternalAsync(string actor, CancellationToken ct, string prefijo = "residencia")
     {
-        var nombre = $"residencia_{DateTime.UtcNow:yyyyMMdd_HHmmss}.zip";
+        var nombre = $"{prefijo}_{DateTime.UtcNow:yyyyMMdd_HHmmss_fff}_{Guid.NewGuid():N}.zip";
         var zipPath = Path.Combine(_backupDir, nombre);
         var tempDir = Path.Combine(Path.GetTempPath(),
             "residencia_bk_" + Guid.NewGuid().ToString("N"));
@@ -97,6 +97,11 @@ public sealed class BackupService : IBackupService
             _logger.LogInformation("Backup creado: {Nombre}", nombre);
             return nombre;
         }
+        catch
+        {
+            TryDelete(zipPath);
+            throw;
+        }
         finally
         {
             try { Directory.Delete(tempDir, recursive: true); } catch { }
@@ -129,9 +134,8 @@ public sealed class BackupService : IBackupService
         try
         {
             // 1) Backup automático del estado actual (sin volver a pedir el gate)
-            var safety = await CreateInternalAsync(actor, ct);
+            var safety = await CreateInternalAsync(actor, ct, "residencia_antes_restore");
             _logger.LogWarning("Backup de seguridad antes de restore: {Safety}", safety);
-
             // 2) Cerrar pools de SQLite para liberar los ficheros
             SqliteConnection.ClearAllPools();
             await Task.Delay(100, ct);
@@ -157,8 +161,14 @@ public sealed class BackupService : IBackupService
                 TryDelete(_db.PpclPath + "-wal");
                 TryDelete(_db.PpclPath + "-shm");
 
-                File.Copy(proBackup, _db.ProPath, overwrite: true);
-                File.Copy(ppclBackup, _db.PpclPath, overwrite: true);
+                // Forzar liberación de handles: GC + delay
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                await Task.Delay(300, ct);
+
+                CopyWithRetry(proBackup, _db.ProPath);
+                CopyWithRetry(ppclBackup, _db.PpclPath);
+
 
                 _logger.LogWarning(
                     "Restore completado desde {Nombre} por {Actor}", nombre, actor);
@@ -187,5 +197,22 @@ public sealed class BackupService : IBackupService
     private static void TryDelete(string path)
     {
         try { if (File.Exists(path)) File.Delete(path); } catch { }
+    }
+
+    private static void CopyWithRetry(string source, string dest,
+    int attempts = 15, int delayMs = 300)
+    {
+        for (int i = 0; i < attempts; i++)
+        {
+            try
+            {
+                File.Copy(source, dest, overwrite: true);
+                return;
+            }
+            catch (IOException) when (i < attempts - 1)
+            {
+                Thread.Sleep(delayMs);
+            }
+        }
     }
 }

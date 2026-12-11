@@ -21,7 +21,6 @@ public sealed class SyncService : ISyncService
     {
         var conflictos = new List<SyncConflict>();
 
-        // Aplicar los cambios que llegan del cliente, canal por canal.
         foreach (var cambio in req.Cambios)
         {
             if (!SyncRegistry.Entities.TryGetValue(cambio.Entidad, out var meta))
@@ -34,7 +33,6 @@ public sealed class SyncService : ISyncService
             if (result is not null) conflictos.Add(result);
         }
 
-        // Construir la respuesta: cambios + borrados desde el seq que tenía el cliente.
         var pro = await BuildChannelResultAsync(req.LastProSeq, esPpcl: false, ct);
         var ppcl = await BuildChannelResultAsync(req.LastPpclSeq, esPpcl: true, ct);
 
@@ -45,35 +43,34 @@ public sealed class SyncService : ISyncService
             Conflictos: conflictos);
     }
 
-    // --------------------------------------------------------------------
-    // Aplicar UN cambio (upsert o delete)
-    // --------------------------------------------------------------------
+    // ====================================================================
+    // Aplicar UN cambio (upsert o delete). El server_seq se incrementa
+    // dentro de la MISMA transacción para evitar locks entre conexiones.
+    // ====================================================================
     private async Task<SyncConflict?> ApplyChangeAsync(
         SyncEntityMeta meta, SyncChange cambio, string actor, CancellationToken ct)
     {
         using var conn = meta.EsPpcl ? _db.CreatePpclConnection() : _db.CreateProConnection();
         using var tx = conn.BeginTransaction();
 
-        // ¿Existe el registro en servidor?
         var currentSeq = await conn.ExecuteScalarAsync<long?>(new CommandDefinition(
             $"SELECT ServerSeq FROM {meta.Table} WHERE Uuid = @uuid;",
             new { uuid = cambio.Uuid }, tx, cancellationToken: ct));
 
         var isDelete = cambio.Accion.Equals("delete", StringComparison.OrdinalIgnoreCase);
 
-        // --- DELETE ---
+        // ---------------- DELETE ----------------
         if (isDelete)
         {
             if (currentSeq is null) { tx.Commit(); return null; }
 
-            // LWW: si el cliente no ha visto la versión actual, servidor gana.
             if (cambio.BaseServerSeq is null || cambio.BaseServerSeq.Value < currentSeq.Value)
             {
                 tx.Rollback();
                 return new SyncConflict(cambio.Entidad, cambio.Uuid, "SERVER_WINS", currentSeq.Value);
             }
 
-            var seq = meta.EsPpcl ? _clock.NextPpcl() : _clock.NextPro();
+            var seq = await IncrementSeqAsync(conn, tx, ct);
             var now = DateTime.UtcNow.ToString("O");
 
             await conn.ExecuteAsync(new CommandDefinition(
@@ -90,18 +87,23 @@ public sealed class SyncService : ISyncService
                 INSERT INTO Borrados (SyncId, Entidad, Uuid, FechaBorrado, ServerSeq)
                 VALUES (@syncId, @entidad, @uuid, @now, @seq);
                 """,
-                new { syncId = Guid.NewGuid().ToString("N"), entidad = meta.Entidad,
-                      uuid = cambio.Uuid, now, seq }, tx, cancellationToken: ct));
+                new
+                {
+                    syncId = Guid.NewGuid().ToString("N"),
+                    entidad = meta.Entidad,
+                    uuid = cambio.Uuid,
+                    now,
+                    seq
+                }, tx, cancellationToken: ct));
 
             tx.Commit();
             return null;
         }
 
-        // --- UPSERT ---
+        // ---------------- UPSERT ----------------
         if (cambio.Payload is null)
             throw ApiException.BadRequest("SYNC_NO_PAYLOAD", "Upsert sin payload.");
 
-        // LWW: si existe y el cliente no ha visto la versión actual, servidor gana.
         if (currentSeq is not null &&
             (cambio.BaseServerSeq is null || cambio.BaseServerSeq.Value < currentSeq.Value))
         {
@@ -110,12 +112,11 @@ public sealed class SyncService : ISyncService
         }
 
         var paramsDict = PayloadToParameters(meta, cambio.Payload.Value);
-        var newSeq = meta.EsPpcl ? _clock.NextPpcl() : _clock.NextPro();
+        var newSeq = await IncrementSeqAsync(conn, tx, ct);
         var nowIso = DateTime.UtcNow.ToString("O");
 
         if (currentSeq is null)
         {
-            // INSERT
             var cols = new List<string> { "Uuid" };
             var vals = new List<string> { "@Uuid" };
             foreach (var col in meta.Columns) { cols.Add(col); vals.Add("@" + col); }
@@ -136,7 +137,6 @@ public sealed class SyncService : ISyncService
         }
         else
         {
-            // UPDATE
             var sets = new List<string>();
             foreach (var col in meta.Columns) sets.Add($"{col} = @{col}");
             sets.Add("FechaModificacion = @nowIso");
@@ -157,9 +157,9 @@ public sealed class SyncService : ISyncService
         return null;
     }
 
-    // --------------------------------------------------------------------
-    // Cambios + borrados desde un seq, para una BD
-    // --------------------------------------------------------------------
+    // ====================================================================
+    // Cambios + borrados desde un seq, para una BD.
+    // ====================================================================
     private async Task<SyncChannelResult> BuildChannelResultAsync(
         long since, bool esPpcl, CancellationToken ct)
     {
@@ -171,7 +171,6 @@ public sealed class SyncService : ISyncService
 
         foreach (var meta in SyncRegistry.Entities.Values.Where(e => e.EsPpcl == esPpcl))
         {
-            // Cambios vivos
             var rows = await conn.QueryAsync(new CommandDefinition(
                 $"SELECT * FROM {meta.Table} WHERE ServerSeq > @since AND IsDeleted = 0;",
                 new { since }, cancellationToken: ct));
@@ -182,7 +181,6 @@ public sealed class SyncService : ISyncService
                 cambios.Add(ToJsonElement(dict));
             }
 
-            // Borrados
             var tombs = await conn.QueryAsync<SyncBorrado>(new CommandDefinition(
                 """
                 SELECT Entidad, Uuid, FechaBorrado, ServerSeq
@@ -196,12 +194,16 @@ public sealed class SyncService : ISyncService
         return new SyncChannelResult(cambios, borrados, currentSeq);
     }
 
-    // --------------------------------------------------------------------
+    // ====================================================================
     // Helpers
-    // --------------------------------------------------------------------
+    // ====================================================================
     private static Dictionary<string, object?> PayloadToParameters(
         SyncEntityMeta meta, JsonElement payload)
     {
+        if (payload.ValueKind != JsonValueKind.Object)
+            throw ApiException.BadRequest("PAYLOAD_INVALID",
+                "El payload debe ser un objeto JSON.");
+
         var dict = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
         foreach (var col in meta.Columns)
         {
@@ -216,9 +218,9 @@ public sealed class SyncService : ISyncService
             {
                 JsonValueKind.String => v.GetString(),
                 JsonValueKind.Number => v.TryGetInt64(out var l) ? l : v.GetDouble(),
-                JsonValueKind.True   => true,
-                JsonValueKind.False  => false,
-                JsonValueKind.Null   => null,
+                JsonValueKind.True => true,
+                JsonValueKind.False => false,
+                JsonValueKind.Null => null,
                 _ => v.ToString()
             };
         }
@@ -234,10 +236,23 @@ public sealed class SyncService : ISyncService
         foreach (var kv in dict)
         {
             if (kv.Key.StartsWith("Id", StringComparison.OrdinalIgnoreCase) &&
-                kv.Key.Length > 2 && char.IsUpper(kv.Key[2])) continue; // skip Id
+                kv.Key.Length > 2 && char.IsUpper(kv.Key[2])) continue;
             obj[ToCamel(kv.Key)] = kv.Value;
         }
         using var doc = JsonDocument.Parse(JsonSerializer.Serialize(obj));
         return doc.RootElement.Clone();
+    }
+
+    // ÚNICO IncrementSeqAsync del fichero. Incrementa sync_seq dentro
+    // de la transacción en curso para evitar deadlocks entre conexiones.
+    private static async Task<long> IncrementSeqAsync(
+        SqliteConnection conn, SqliteTransaction tx, CancellationToken ct)
+    {
+        await conn.ExecuteAsync(new CommandDefinition(
+            "UPDATE sync_seq SET value = value + 1 WHERE name = 'global';",
+            transaction: tx, cancellationToken: ct));
+        return await conn.ExecuteScalarAsync<long>(new CommandDefinition(
+            "SELECT value FROM sync_seq WHERE name = 'global';",
+            transaction: tx, cancellationToken: ct));
     }
 }
