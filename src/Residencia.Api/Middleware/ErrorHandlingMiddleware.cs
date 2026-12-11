@@ -3,21 +3,21 @@ using Residencia.Api.Contracts;
 
 namespace Residencia.Api.Middleware;
 
-/// <summary>
-/// Convierte cualquier excepción no controlada en una respuesta JSON
-/// uniforme. Distingue ApiException (errores de negocio) de errores
-/// internos (500).
-/// </summary>
 public sealed class ErrorHandlingMiddleware
 {
     private readonly RequestDelegate _next;
     private readonly ILogger<ErrorHandlingMiddleware> _logger;
+    private readonly IWebHostEnvironment _env;
     private static readonly JsonSerializerOptions JsonOpts = new(JsonSerializerDefaults.Web);
 
-    public ErrorHandlingMiddleware(RequestDelegate next, ILogger<ErrorHandlingMiddleware> logger)
+    public ErrorHandlingMiddleware(
+        RequestDelegate next,
+        ILogger<ErrorHandlingMiddleware> logger,
+        IWebHostEnvironment env)
     {
         _next = next;
         _logger = logger;
+        _env = env;
     }
 
     public async Task InvokeAsync(HttpContext ctx)
@@ -34,9 +34,14 @@ public sealed class ErrorHandlingMiddleware
         catch (Exception ex)
         {
             if (ctx.Response.HasStarted) throw;
-            _logger.LogError(ex, "Error no controlado en {Method} {Path}", ctx.Request.Method, ctx.Request.Path);
-            await WriteAsync(ctx, 500,
-                ApiResult.Fail("INTERNAL_ERROR", "Se produjo un error interno."));
+            _logger.LogError(ex, "Error no controlado en {Method} {Path}",
+                ctx.Request.Method, ctx.Request.Path);
+
+            var mensaje = _env.IsDevelopment()
+                ? $"{ex.GetType().Name}: {ex.Message}"
+                : "Se produjo un error interno.";
+
+            await WriteAsync(ctx, 500, ApiResult.Fail("INTERNAL_ERROR", mensaje));
         }
     }
 

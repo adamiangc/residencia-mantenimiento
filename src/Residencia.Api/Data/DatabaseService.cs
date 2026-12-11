@@ -9,7 +9,7 @@ public sealed class DatabaseService : IDatabaseService
     public DatabaseService(IConfiguration cfg, IWebHostEnvironment env, ILogger<DatabaseService> logger)
     {
         _logger = logger;
-        ProPath  = Resolve(cfg["Db:ProPath"]  ?? "data/residencia_pro.db",  env.ContentRootPath);
+        ProPath = Resolve(cfg["Db:ProPath"] ?? "data/residencia_pro.db", env.ContentRootPath);
         PpclPath = Resolve(cfg["Db:PpclPath"] ?? "data/residencia_ppcl.db", env.ContentRootPath);
 
         EnsureDirectory(ProPath);
@@ -22,7 +22,7 @@ public sealed class DatabaseService : IDatabaseService
     public string ProPath { get; }
     public string PpclPath { get; }
 
-    public SqliteConnection CreateProConnection()  => Open(ProPath);
+    public SqliteConnection CreateProConnection() => Open(ProPath);
     public SqliteConnection CreatePpclConnection() => Open(PpclPath);
 
     private static SqliteConnection Open(string path)
@@ -31,21 +31,21 @@ public sealed class DatabaseService : IDatabaseService
         {
             DataSource = path,
             Mode = SqliteOpenMode.ReadWriteCreate,
-            Cache = SqliteCacheMode.Shared
+            Cache = SqliteCacheMode.Shared,
+            Pooling = false,          // ← NUEVO: no retener el fichero
         };
         var conn = new SqliteConnection(csb.ToString());
         conn.Open();
         using var cmd = conn.CreateCommand();
         cmd.CommandText = """
-            PRAGMA journal_mode = WAL;
-            PRAGMA synchronous = NORMAL;
-            PRAGMA foreign_keys = ON;
-            PRAGMA wal_autocheckpoint = 1000;
-            """;
+        PRAGMA journal_mode = WAL;
+        PRAGMA synchronous = NORMAL;
+        PRAGMA foreign_keys = ON;
+        PRAGMA wal_autocheckpoint = 1000;
+        """;
         cmd.ExecuteNonQuery();
         return conn;
     }
-
     /// <summary>
     /// Resuelve rutas relativas contra la raíz del repo (dos niveles
     /// por encima de src/Residencia.Api). Rutas absolutas se respetan.
