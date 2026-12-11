@@ -47,6 +47,8 @@ builder.Services.AddScoped<IPuntoMuestreoRepository, PuntoMuestreoRepository>();
 builder.Services.AddScoped<INotaRepository, NotaRepository>();
 // ---------- 3.7 ----------
 builder.Services.AddScoped<ISyncService, SyncService>();
+// ---------- 3.6a ----------
+builder.Services.AddScoped<IPpclRepository, PpclRepository>();
 
 builder.Services.AddValidatorsFromAssemblyContaining<Program>();
 
@@ -126,8 +128,8 @@ builder.Services.AddHealthChecks();
 
 var app = builder.Build();
 
-app.UseMiddleware<ErrorHandlingMiddleware>();
 app.UseSerilogRequestLogging();
+app.UseMiddleware<ErrorHandlingMiddleware>();
 
 if (app.Environment.IsDevelopment())
 {
