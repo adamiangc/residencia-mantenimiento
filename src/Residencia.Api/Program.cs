@@ -11,6 +11,9 @@ using Residencia.Api.Middleware;
 using Residencia.Api.Services;
 using Residencia.Api.Sync;
 using Serilog;
+using Residencia.Api.Reports;
+using QuestPDF.Infrastructure;
+QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -49,6 +52,8 @@ builder.Services.AddScoped<INotaRepository, NotaRepository>();
 builder.Services.AddScoped<ISyncService, SyncService>();
 // ---------- 3.6a ----------
 builder.Services.AddScoped<IPpclRepository, PpclRepository>();
+// ---------- 3.6b ----------
+builder.Services.AddScoped<IReportService, ReportService>();
 
 builder.Services.AddValidatorsFromAssemblyContaining<Program>();
 
