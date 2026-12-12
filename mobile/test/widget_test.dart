@@ -1,30 +1,35 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
-import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-
-import 'package:residencia_mobile/main.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:residencia_mobile/app/app.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  testWidgets('la app arranca en Inicio y muestra la barra de navegación', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const ResidenciaApp());
+    await tester.pumpAndSettle();
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    // Pantalla inicial
+    expect(find.text('Inicio'), findsWidgets);
+    expect(find.byIcon(Icons.home_outlined), findsWidgets);
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+    // Barra de navegación con las 5 pestañas
+    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.byIcon(Icons.build_outlined), findsOneWidget);
+    expect(find.byIcon(Icons.water_drop_outlined), findsOneWidget);
+    expect(find.byIcon(Icons.inventory_2_outlined), findsOneWidget);
+    expect(find.byIcon(Icons.settings_outlined), findsOneWidget);
+  });
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+  testWidgets('pulsar una pestaña cambia de pantalla', (tester) async {
+    await tester.pumpWidget(const ResidenciaApp());
+    await tester.pumpAndSettle();
+
+    // Ir a PPCL
+    await tester.tap(find.byIcon(Icons.water_drop_outlined));
+    await tester.pumpAndSettle();
+
+    expect(find.text('PPCL'), findsWidgets);
+    expect(find.byIcon(Icons.water_drop_outlined), findsWidgets);
   });
 }

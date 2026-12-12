@@ -5,7 +5,6 @@
 //
 // Requiere la API corriendo en http://localhost:9888 y un usuario admin/admin.
 
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:residencia_mobile/core/http/api_client.dart';
@@ -24,11 +23,7 @@ Future<void> main() async {
   final noOp = NoOpLocalSyncStore();
   final stateStorage = MemorySyncStateStorage();
   final client = SyncClient(http: http);
-  final service = SyncService(
-    client: client,
-    store: noOp,
-    state: stateStorage,
-  );
+  final service = SyncService(client: client, store: noOp, state: stateStorage);
 
   // 1) Sync inicial: no debe haber cambios pendientes
   var r = await service.pullAndPush(token: token);
@@ -37,17 +32,19 @@ Future<void> main() async {
   // 2) Alta de una Ubicación vía sync (upsert)
   final uuid = _uuid();
   final nombre = 'Sala SYNC ${DateTime.now().millisecondsSinceEpoch}';
-  noOp.enqueue(SyncChange.upsert(
-    entidad: 'Ubicaciones',
-    uuid: uuid,
-    baseServerSeq: null,
-    payload: {
-      'nombre': nombre,
-      'planta': '0',
-      'tipo': 'Sala técnica',
-      'semaforo': 'Verde',
-    },
-  ));
+  noOp.enqueue(
+    SyncChange.upsert(
+      entidad: 'Ubicaciones',
+      uuid: uuid,
+      baseServerSeq: null,
+      payload: {
+        'nombre': nombre,
+        'planta': '0',
+        'tipo': 'Sala técnica',
+        'semaforo': 'Verde',
+      },
+    ),
+  );
   r = await service.pullAndPush(token: token);
   stdout.writeln('2) Alta vía sync → $r');
   _assert(r.conflicts == 0, 'Alta no debe tener conflictos');
@@ -59,17 +56,19 @@ Future<void> main() async {
   stdout.writeln('3) Ubicación verificada en la API (${ubic['nombre']})');
 
   // 4) Colisión con baseServerSeq obsoleto → SERVER_WINS
-  noOp.enqueue(SyncChange.upsert(
-    entidad: 'Ubicaciones',
-    uuid: uuid,
-    baseServerSeq: 1,
-    payload: {
-      'nombre': 'OTRO NOMBRE',
-      'planta': '0',
-      'tipo': 'X',
-      'semaforo': 'Rojo',
-    },
-  ));
+  noOp.enqueue(
+    SyncChange.upsert(
+      entidad: 'Ubicaciones',
+      uuid: uuid,
+      baseServerSeq: 1,
+      payload: {
+        'nombre': 'OTRO NOMBRE',
+        'planta': '0',
+        'tipo': 'X',
+        'semaforo': 'Rojo',
+      },
+    ),
+  );
   r = await service.pullAndPush(token: token);
   stdout.writeln('4) Colisión     → $r');
   _assert(r.conflicts == 1, 'Debe haber exactamente 1 conflicto SERVER_WINS');
@@ -77,15 +76,20 @@ Future<void> main() async {
   // 5) La versión del servidor debe seguir siendo la nuestra original
   final ubic2 = await _getUbicacion(http, token, uuid);
   _assert(ubic2 != null, 'La ubicación debe seguir existiendo');
-  _assert(ubic2!['nombre'] == nombre, 'El servidor debe conservar la versión original');
+  _assert(
+    ubic2!['nombre'] == nombre,
+    'El servidor debe conservar la versión original',
+  );
   stdout.writeln('5) Versión del servidor intacta (SERVER_WINS)');
 
   // 6) Borrado vía sync
-  noOp.enqueue(SyncChange.delete(
-    entidad: 'Ubicaciones',
-    uuid: uuid,
-    baseServerSeq: (ubic2['serverSeq'] as num).toInt(),
-  ));
+  noOp.enqueue(
+    SyncChange.delete(
+      entidad: 'Ubicaciones',
+      uuid: uuid,
+      baseServerSeq: (ubic2['serverSeq'] as num).toInt(),
+    ),
+  );
   r = await service.pullAndPush(token: token);
   stdout.writeln('6) Delete vía sync → $r');
 
@@ -96,8 +100,10 @@ Future<void> main() async {
 
   // 8) Segundo ciclo idempotente: no debe haber cambios
   r = await service.pullAndPush(token: token);
-  _assert(r.appliedServerChanges == 0 && r.pushedChanges == 0,
-      'El sync debe ser idempotente cuando no hay cambios');
+  _assert(
+    r.appliedServerChanges == 0 && r.pushedChanges == 0,
+    'El sync debe ser idempotente cuando no hay cambios',
+  );
   stdout.writeln('8) Sync idempotente OK');
 
   stdout.writeln('\n✅ Todos los casos pasaron');
@@ -118,7 +124,10 @@ Future<String> _login(ApiClient http) async {
 }
 
 Future<Map<String, dynamic>?> _getUbicacion(
-    ApiClient http, String token, String uuid) async {
+  ApiClient http,
+  String token,
+  String uuid,
+) async {
   try {
     final resp = await http.get('/api/ubicaciones/$uuid', token: token);
     final data = (resp['data'] as Map).cast<String, dynamic>();
