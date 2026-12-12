@@ -1,4 +1,4 @@
-// Verificación CLI del cliente de sync contra la API real.
+// Verificación CLI del cliente de sync contra la API real, con Drift local.
 // Uso:
 //   cd mobile
 //   dart run tool/test_sync.dart
@@ -7,32 +7,40 @@
 
 import 'dart:io';
 
+import 'package:drift/native.dart';
 import 'package:residencia_mobile/core/http/api_client.dart';
+import 'package:residencia_mobile/data/local/app_database.dart';
+import 'package:residencia_mobile/data/local/drift_sync_state_storage.dart';
+import 'package:residencia_mobile/data/local/drift_sync_store.dart';
 import 'package:residencia_mobile/data/sync/sync_client.dart';
 import 'package:residencia_mobile/data/sync/sync_models.dart';
 import 'package:residencia_mobile/data/sync/sync_service.dart';
-import 'package:residencia_mobile/data/sync/sync_state.dart';
 
 Future<void> main() async {
-  stdout.writeln('== Test sync cliente ↔ API ==');
+  stdout.writeln('== Test sync cliente ↔ API (con Drift) ==');
 
   final http = ApiClient();
   final token = await _login(http);
   stdout.writeln('Login OK (token ${token.substring(0, 20)}...)');
 
-  final noOp = NoOpLocalSyncStore();
-  final stateStorage = MemorySyncStateStorage();
+  final db = AppDatabase(NativeDatabase.memory());
+  final store = DriftSyncStore(db);
+  final stateStorage = DriftSyncStateStorage(db);
   final client = SyncClient(http: http);
-  final service = SyncService(client: client, store: noOp, state: stateStorage);
+  final service = SyncService(
+    client: client,
+    store: store,
+    state: stateStorage,
+  );
 
-  // 1) Sync inicial: no debe haber cambios pendientes
+  // 1) Sync inicial
   var r = await service.pullAndPush(token: token);
   stdout.writeln('1) Sync inicial  → $r');
 
-  // 2) Alta de una Ubicación vía sync (upsert)
+  // 2) Alta vía sync
   final uuid = _uuid();
   final nombre = 'Sala SYNC ${DateTime.now().millisecondsSinceEpoch}';
-  noOp.enqueue(
+  await store.enqueueChange(
     SyncChange.upsert(
       entidad: 'Ubicaciones',
       uuid: uuid,
@@ -49,18 +57,21 @@ Future<void> main() async {
   stdout.writeln('2) Alta vía sync → $r');
   _assert(r.conflicts == 0, 'Alta no debe tener conflictos');
 
-  // 3) Comprobar en la API que existe
+  // 3) Comprobar en la API y en el store local
   final ubic = await _getUbicacion(http, token, uuid);
-  _assert(ubic != null, 'La ubicación debe existir tras el sync');
-  _assert(ubic!['nombre'] == nombre, 'El nombre debe coincidir');
-  stdout.writeln('3) Ubicación verificada en la API (${ubic['nombre']})');
+  _assert(ubic != null, 'La ubicación debe existir en la API');
 
-  // 4) Colisión con baseServerSeq obsoleto → SERVER_WINS
-  noOp.enqueue(
+  final local = await store.findByUuid('Ubicaciones', uuid);
+  _assert(local != null, 'El cambio debe estar en el store local');
+  _assert(local!['nombre'] == nombre, 'El payload local debe coincidir');
+  stdout.writeln('3) Ubicación en API y Drift OK');
+
+  // 4) Colisión → SERVER_WINS
+  await store.enqueueChange(
     SyncChange.upsert(
       entidad: 'Ubicaciones',
       uuid: uuid,
-      baseServerSeq: 1,
+      baseServerSeq: 1, // obsoleto
       payload: {
         'nombre': 'OTRO NOMBRE',
         'planta': '0',
@@ -71,48 +82,51 @@ Future<void> main() async {
   );
   r = await service.pullAndPush(token: token);
   stdout.writeln('4) Colisión     → $r');
-  _assert(r.conflicts == 1, 'Debe haber exactamente 1 conflicto SERVER_WINS');
+  _assert(r.conflicts == 1, 'Debe haber 1 conflicto SERVER_WINS');
 
-  // 5) La versión del servidor debe seguir siendo la nuestra original
+  // 5) El servidor conserva la versión original
   final ubic2 = await _getUbicacion(http, token, uuid);
   _assert(ubic2 != null, 'La ubicación debe seguir existiendo');
   _assert(
     ubic2!['nombre'] == nombre,
     'El servidor debe conservar la versión original',
   );
-  stdout.writeln('5) Versión del servidor intacta (SERVER_WINS)');
+  final local2 = await store.findByUuid('Ubicaciones', uuid);
+  _assert(local2 != null, 'El store local debe seguir teniendo el registro');
+  stdout.writeln('5) Versión original en servidor y Drift OK');
 
   // 6) Borrado vía sync
-  noOp.enqueue(
+  await store.enqueueChange(
     SyncChange.delete(
       entidad: 'Ubicaciones',
       uuid: uuid,
-      baseServerSeq: (ubic2['serverSeq'] as num).toInt(),
+      baseServerSeq: (local2!['serverSeq'] as num).toInt(),
     ),
   );
   r = await service.pullAndPush(token: token);
   stdout.writeln('6) Delete vía sync → $r');
 
-  // 7) Ya no debe existir
+  // 7) Ya no debe existir en API ni en Drift
   final ubic3 = await _getUbicacion(http, token, uuid);
-  _assert(ubic3 == null, 'La ubicación no debe existir tras el delete');
-  stdout.writeln('7) Borrado verificado');
+  _assert(ubic3 == null, 'La ubicación no debe existir en la API tras delete');
+  final local3 = await store.findByUuid('Ubicaciones', uuid);
+  _assert(local3 == null, 'El store local no debe devolver la ubicación');
+  stdout.writeln('7) Borrado en API y Drift OK');
 
-  // 8) Segundo ciclo idempotente: no debe haber cambios
+  // 8) Sync idempotente
   r = await service.pullAndPush(token: token);
   _assert(
     r.appliedServerChanges == 0 && r.pushedChanges == 0,
-    'El sync debe ser idempotente cuando no hay cambios',
+    'El sync debe ser idempotente',
   );
   stdout.writeln('8) Sync idempotente OK');
 
   stdout.writeln('\n✅ Todos los casos pasaron');
   service.dispose();
   http.close();
+  await db.close();
   exit(0);
 }
-
-// ---------------------------------------------------------------------------
 
 Future<String> _login(ApiClient http) async {
   final resp = await http.post(
@@ -130,17 +144,14 @@ Future<Map<String, dynamic>?> _getUbicacion(
 ) async {
   try {
     final resp = await http.get('/api/ubicaciones/$uuid', token: token);
-    final data = (resp['data'] as Map).cast<String, dynamic>();
-    return data;
+    return (resp['data'] as Map).cast<String, dynamic>();
   } catch (e) {
-    // 404 esperado en el caso 7
     if (e.toString().contains('404')) return null;
     rethrow;
   }
 }
 
 String _uuid() {
-  // UUID v4 minimalista (sin dependencias)
   final bytes = List<int>.generate(16, (_) => 0);
   final rand = DateTime.now().microsecondsSinceEpoch;
   for (var i = 0; i < 16; i++) {
