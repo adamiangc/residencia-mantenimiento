@@ -178,7 +178,7 @@ public sealed class SyncService : ISyncService
             foreach (var row in rows)
             {
                 var dict = (IDictionary<string, object?>)row;
-                cambios.Add(ToJsonElement(dict));
+                dict["Entidad"] = meta.Entidad;          // ← esta línea
                 cambios.Add(ToJsonElement(dict));
             }
 
