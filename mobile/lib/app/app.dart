@@ -2,7 +2,9 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../core/http/api_client.dart';
 import '../core/theme/app_theme.dart';
+import '../data/auth/auth_api.dart';
 import '../data/auth/auth_service.dart';
 import 'router.dart';
 
@@ -17,11 +19,22 @@ class ResidenciaApp extends StatefulWidget {
 
 class _ResidenciaAppState extends State<ResidenciaApp> {
   late final GoRouter _router = createRouter(widget.authService);
+  late final ApiClient _api = ApiClient(auth: widget.authService);
+
+  @override
+  void dispose() {
+    _api.close();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider<AuthService>.value(
-      value: widget.authService,
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider<AuthService>.value(value: widget.authService),
+        Provider<ApiClient>.value(value: _api),
+        Provider<AuthApi>(create: (_) => AuthApi(_api)),
+      ],
       child: MaterialApp.router(
         title: 'Residencia VDN',
         debugShowCheckedModeBanner: false,

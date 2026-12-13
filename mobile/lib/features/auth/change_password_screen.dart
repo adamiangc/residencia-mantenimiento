@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -44,24 +45,27 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
         _error = auth.lastError ?? 'No se pudo cambiar la contraseña';
         _loading = false;
       });
+    } else {
+      context.go('/home');
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final canPop = !context.watch<AuthService>().debeCambiarPassword;
     final theme = Theme.of(context);
+
     return PopScope(
-      canPop: false,
+      canPop: canPop,
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Cambiar contraseña'),
-          automaticallyImplyLeading: false,
+          automaticallyImplyLeading: canPop,
           actions: [
             IconButton(
               tooltip: 'Cerrar sesión',
-              onPressed: _loading
-                  ? null
-                  : () => context.read<AuthService>().logout(),
+              onPressed:
+                  _loading ? null : () => context.read<AuthService>().logout(),
               icon: const Icon(Icons.logout),
             ),
           ],
@@ -77,30 +81,30 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Card(
-                      color: theme.colorScheme.secondaryContainer,
-                      child: Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.info_outline,
-                              color: theme.colorScheme.onSecondaryContainer,
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                'Debes cambiar la contraseña antes de continuar.',
-                                style: TextStyle(
-                                  color: theme.colorScheme.onSecondaryContainer,
+                    if (!canPop)
+                      Card(
+                        color: theme.colorScheme.secondaryContainer,
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Row(
+                            children: [
+                              Icon(Icons.info_outline,
+                                  color:
+                                      theme.colorScheme.onSecondaryContainer),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  'Debes cambiar la contraseña antes de continuar.',
+                                  style: TextStyle(
+                                      color: theme.colorScheme
+                                          .onSecondaryContainer),
                                 ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 24),
+                    if (!canPop) const SizedBox(height: 24),
                     TextFormField(
                       controller: _currentCtrl,
                       obscureText: _obscure,
@@ -108,10 +112,11 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                         labelText: 'Contraseña actual',
                         prefixIcon: const Icon(Icons.lock_outline),
                         suffixIcon: IconButton(
-                          icon: Icon(
-                            _obscure ? Icons.visibility_off : Icons.visibility,
-                          ),
-                          onPressed: () => setState(() => _obscure = !_obscure),
+                          icon: Icon(_obscure
+                              ? Icons.visibility_off
+                              : Icons.visibility),
+                          onPressed: () =>
+                              setState(() => _obscure = !_obscure),
                         ),
                       ),
                       validator: (v) => (v == null || v.isEmpty)
@@ -158,17 +163,15 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                         ),
                         child: Row(
                           children: [
-                            Icon(
-                              Icons.error_outline,
-                              color: theme.colorScheme.onErrorContainer,
-                            ),
+                            Icon(Icons.error_outline,
+                                color: theme.colorScheme.onErrorContainer),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
                                 _error!,
                                 style: TextStyle(
-                                  color: theme.colorScheme.onErrorContainer,
-                                ),
+                                    color:
+                                        theme.colorScheme.onErrorContainer),
                               ),
                             ),
                           ],

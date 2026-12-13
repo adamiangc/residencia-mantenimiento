@@ -27,7 +27,7 @@ GoRouter createRouter(AuthService auth) {
       if (needsChange) {
         return inChange ? null : '/change-password';
       }
-      if (inLogin || inChange) return '/home';
+      if (inLogin) return '/home';
       return null;
     },
     routes: [
