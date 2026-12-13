@@ -179,6 +179,7 @@ public sealed class SyncService : ISyncService
             {
                 var dict = (IDictionary<string, object?>)row;
                 cambios.Add(ToJsonElement(dict));
+                cambios.Add(ToJsonElement(dict));
             }
 
             var tombs = await conn.QueryAsync<SyncBorrado>(new CommandDefinition(
