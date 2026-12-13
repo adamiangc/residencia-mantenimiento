@@ -6,6 +6,7 @@ import '../core/http/api_client.dart';
 import '../core/theme/app_theme.dart';
 import '../data/auth/auth_api.dart';
 import '../data/auth/auth_service.dart';
+import '../data/dashboard/dashboard_api.dart';
 import 'router.dart';
 
 class ResidenciaApp extends StatefulWidget {
@@ -34,6 +35,7 @@ class _ResidenciaAppState extends State<ResidenciaApp> {
         ChangeNotifierProvider<AuthService>.value(value: widget.authService),
         Provider<ApiClient>.value(value: _api),
         Provider<AuthApi>(create: (_) => AuthApi(_api)),
+        Provider<DashboardApi>(create: (_) => DashboardApi(_api)),
       ],
       child: MaterialApp.router(
         title: 'Residencia VDN',

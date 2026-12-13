@@ -57,6 +57,8 @@ builder.Services.AddScoped<IPpclRepository, PpclRepository>();
 // ---------- 3.6b ----------
 builder.Services.AddScoped<IReportService, ReportService>();
 // ---------- 3.6c ----------
+builder.Services.AddScoped<IDashboardService, DashboardService>();
+
 builder.Services.AddSingleton<IBackupService, BackupService>();
 
 builder.Services.AddValidatorsFromAssemblyContaining<Program>();
