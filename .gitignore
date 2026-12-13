@@ -35,3 +35,5 @@ Thumbs.db
 # Logs
 logs/
 *.log
+mobile/sqlite3.dll
+mobile/sqlite3.def
