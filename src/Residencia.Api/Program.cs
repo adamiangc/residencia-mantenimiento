@@ -131,7 +131,10 @@ builder.Services.AddSwaggerGen(o =>
 });
 
 builder.Services.AddCors(o => o.AddDefaultPolicy(p => p
-    .WithOrigins("http://localhost:9888", "http://localhost:5173")
+    .WithOrigins(
+        "http://localhost:9888", "http://127.0.0.1:9888",
+        "http://localhost:8080", "http://127.0.0.1:8080",
+        "http://localhost:5173", "http://127.0.0.1:5173")
     .AllowAnyHeader().AllowAnyMethod()));
 builder.Services.AddHealthChecks();
 

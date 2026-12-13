@@ -1,5 +1,8 @@
 import 'package:go_router/go_router.dart';
 
+import '../data/auth/auth_service.dart';
+import '../features/auth/change_password_screen.dart';
+import '../features/auth/login_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/inventory/inventory_screen.dart';
 import '../features/maintenance/maintenance_list_screen.dart';
@@ -7,38 +10,68 @@ import '../features/ppcl/ppcl_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/shell/app_shell.dart';
 
-final GoRouter appRouter = GoRouter(
-  initialLocation: '/home',
-  routes: [
-    ShellRoute(
-      builder: (context, state, child) => AppShell(state: state, child: child),
-      routes: [
-        GoRoute(
-          path: '/home',
-          name: 'home',
-          builder: (_, _) => const HomeScreen(),
-        ),
-        GoRoute(
-          path: '/maintenance',
-          name: 'maintenance',
-          builder: (_, _) => const MaintenanceListScreen(),
-        ),
-        GoRoute(
-          path: '/ppcl',
-          name: 'ppcl',
-          builder: (_, _) => const PpclScreen(),
-        ),
-        GoRoute(
-          path: '/inventory',
-          name: 'inventory',
-          builder: (_, _) => const InventoryScreen(),
-        ),
-        GoRoute(
-          path: '/settings',
-          name: 'settings',
-          builder: (_, _) => const SettingsScreen(),
-        ),
-      ],
-    ),
-  ],
-);
+GoRouter createRouter(AuthService auth) {
+  return GoRouter(
+    initialLocation: '/home',
+    refreshListenable: auth,
+    redirect: (context, state) {
+      final loggedIn = auth.isAuthenticated;
+      final needsChange = auth.debeCambiarPassword;
+      final path = state.matchedLocation;
+      final inLogin = path == '/login';
+      final inChange = path == '/change-password';
+
+      if (!loggedIn) {
+        return inLogin ? null : '/login';
+      }
+      if (needsChange) {
+        return inChange ? null : '/change-password';
+      }
+      if (inLogin || inChange) return '/home';
+      return null;
+    },
+    routes: [
+      GoRoute(
+        path: '/login',
+        name: 'login',
+        builder: (_, _) => const LoginScreen(),
+      ),
+      GoRoute(
+        path: '/change-password',
+        name: 'change-password',
+        builder: (_, _) => const ChangePasswordScreen(),
+      ),
+      ShellRoute(
+        builder: (context, state, child) =>
+            AppShell(state: state, child: child),
+        routes: [
+          GoRoute(
+            path: '/home',
+            name: 'home',
+            builder: (_, _) => const HomeScreen(),
+          ),
+          GoRoute(
+            path: '/maintenance',
+            name: 'maintenance',
+            builder: (_, _) => const MaintenanceListScreen(),
+          ),
+          GoRoute(
+            path: '/ppcl',
+            name: 'ppcl',
+            builder: (_, _) => const PpclScreen(),
+          ),
+          GoRoute(
+            path: '/inventory',
+            name: 'inventory',
+            builder: (_, _) => const InventoryScreen(),
+          ),
+          GoRoute(
+            path: '/settings',
+            name: 'settings',
+            builder: (_, _) => const SettingsScreen(),
+          ),
+        ],
+      ),
+    ],
+  );
+}

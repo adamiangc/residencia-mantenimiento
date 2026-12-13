@@ -1,8 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'app/app.dart';
+import 'data/auth/auth_service.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const ResidenciaApp());
+  final auth = AuthService();
+  await auth.restoreSession();
+  runApp(ResidenciaApp(authService: auth));
 }
