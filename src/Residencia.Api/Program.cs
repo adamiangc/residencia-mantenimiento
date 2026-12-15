@@ -4,16 +4,16 @@ using FluentValidation;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.IdentityModel.Tokens;
-using Microsoft.OpenApi.Models;
+using Microsoft.OpenApi;
 using Residencia.Api.Auth;
+using Residencia.Api.Backups;
 using Residencia.Api.Data;
 using Residencia.Api.Middleware;
+using Residencia.Api.Reports;
 using Residencia.Api.Services;
 using Residencia.Api.Sync;
-using Serilog;
-using Residencia.Api.Reports;
 using QuestPDF.Infrastructure;
-using Residencia.Api.Backups;
+using Serilog;
 
 QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
 
@@ -47,15 +47,20 @@ builder.Services.AddScoped<IRecordatorioRepository, RecordatorioRepository>();
 builder.Services.AddScoped<IRepuestoRepository, RepuestoRepository>();
 builder.Services.AddScoped<IProductoRepository, ProductoRepository>();
 builder.Services.AddScoped<IContactoRepository, ContactoRepository>();
+
 // ---------- 3.5 ----------
 builder.Services.AddScoped<IPuntoMuestreoRepository, PuntoMuestreoRepository>();
 builder.Services.AddScoped<INotaRepository, NotaRepository>();
+
 // ---------- 3.7 ----------
 builder.Services.AddScoped<ISyncService, SyncService>();
+
 // ---------- 3.6a ----------
 builder.Services.AddScoped<IPpclRepository, PpclRepository>();
+
 // ---------- 3.6b ----------
 builder.Services.AddScoped<IReportService, ReportService>();
+
 // ---------- 3.6c ----------
 builder.Services.AddScoped<IDashboardService, DashboardService>();
 
@@ -118,18 +123,19 @@ builder.Services.AddSwaggerGen(o =>
         Version = "v2.0",
         Description = "API REST del Sistema de Gestión de Mantenimiento."
     });
-    var s = new OpenApiSecurityScheme
+    o.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
     {
         Name = "Authorization",
         Description = "Token JWT (sin 'Bearer ').",
         In = ParameterLocation.Header,
         Type = SecuritySchemeType.Http,
         Scheme = "bearer",
-        BearerFormat = "JWT",
-        Reference = new OpenApiReference { Type = ReferenceType.SecurityScheme, Id = "Bearer" }
-    };
-    o.AddSecurityDefinition("Bearer", s);
-    o.AddSecurityRequirement(new OpenApiSecurityRequirement { [s] = Array.Empty<string>() });
+        BearerFormat = "JWT"
+    });
+    o.AddSecurityRequirement(document => new OpenApiSecurityRequirement
+    {
+        [new OpenApiSecuritySchemeReference("Bearer", document)] = new List<string>()
+    });
 });
 
 builder.Services.AddCors(o => o.AddDefaultPolicy(p => p
