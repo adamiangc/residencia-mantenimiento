@@ -7,7 +7,7 @@ enum AuthStatus { loading, authenticated, unauthenticated }
 
 class AuthService extends ChangeNotifier {
   AuthService({AuthRepository? repository})
-      : _repo = repository ?? AuthRepository();
+    : _repo = repository ?? AuthRepository();
 
   final AuthRepository _repo;
 
@@ -84,10 +84,19 @@ class AuthService extends ChangeNotifier {
         newPassword: newPassword,
       );
       _user = _user?.copyWith(debeCambiarPassword: false);
+      if (_user != null) {
+        await _repo.saveUser(_user!);
+      }
       notifyListeners();
       return true;
     } on ApiException catch (e) {
-      _lastError = e.message;
+      if (e.statusCode == 401) {
+        _lastError =
+            'Contraseña actual incorrecta o sesión caducada. '
+            'Cierra sesión y vuelve a entrar.';
+      } else {
+        _lastError = e.message;
+      }
       notifyListeners();
       return false;
     } catch (e) {

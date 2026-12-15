@@ -5,6 +5,7 @@ import '../features/auth/change_password_screen.dart';
 import '../features/auth/login_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/inventory/inventory_screen.dart';
+import '../features/maintenance/maintenance_detail_screen.dart';
 import '../features/maintenance/maintenance_list_screen.dart';
 import '../features/ppcl/ppcl_screen.dart';
 import '../features/settings/settings_screen.dart';
@@ -54,6 +55,13 @@ GoRouter createRouter(AuthService auth) {
             path: '/maintenance',
             name: 'maintenance',
             builder: (_, _) => const MaintenanceListScreen(),
+          ),
+          GoRoute(
+            path: '/maintenance/:uuid',
+            name: 'maintenance-detail',
+            builder: (_, state) => MaintenanceDetailScreen(
+              uuid: state.pathParameters['uuid']!,
+            ),
           ),
           GoRoute(
             path: '/ppcl',

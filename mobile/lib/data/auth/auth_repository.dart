@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -36,27 +37,28 @@ class AuthUser {
       rol: (j['rol'] ?? j['role'] ?? '').toString(),
       activo: (j['activo'] ?? true) as bool,
       debeCambiarPassword:
-          (j['debeCambiarPassword'] ?? j['mustChangePassword'] ?? false) as bool,
+          (j['debeCambiarPassword'] ?? j['mustChangePassword'] ?? false)
+              as bool,
     );
   }
 
   AuthUser copyWith({bool? debeCambiarPassword}) => AuthUser(
-        uuid: uuid,
-        usuario: usuario,
-        nombre: nombre,
-        rol: rol,
-        activo: activo,
-        debeCambiarPassword: debeCambiarPassword ?? this.debeCambiarPassword,
-      );
+    uuid: uuid,
+    usuario: usuario,
+    nombre: nombre,
+    rol: rol,
+    activo: activo,
+    debeCambiarPassword: debeCambiarPassword ?? this.debeCambiarPassword,
+  );
 
   Map<String, dynamic> toJson() => {
-        'uuid': uuid,
-        'usuario': usuario,
-        'nombre': nombre,
-        'rol': rol,
-        'activo': activo,
-        'debeCambiarPassword': debeCambiarPassword,
-      };
+    'uuid': uuid,
+    'usuario': usuario,
+    'nombre': nombre,
+    'rol': rol,
+    'activo': activo,
+    'debeCambiarPassword': debeCambiarPassword,
+  };
 }
 
 class AuthSession {
@@ -138,13 +140,19 @@ class AuthRepository {
     final userStr = prefs.getString(_kUser);
     if (token == null || userStr == null) return null;
     try {
-      final user =
-          AuthUser.fromJson(jsonDecode(userStr) as Map<String, dynamic>);
+      final user = AuthUser.fromJson(
+        jsonDecode(userStr) as Map<String, dynamic>,
+      );
       return AuthSession(token: token, user: user);
     } catch (_) {
       await logout();
       return null;
     }
+  }
+
+  Future<void> saveUser(AuthUser user) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_kUser, jsonEncode(user.toJson()));
   }
 
   Future<void> logout() async {

@@ -7,6 +7,7 @@ import '../core/theme/app_theme.dart';
 import '../data/auth/auth_api.dart';
 import '../data/auth/auth_service.dart';
 import '../data/dashboard/dashboard_api.dart';
+import '../data/maintenance/maintenance_api.dart';
 import 'router.dart';
 
 class ResidenciaApp extends StatefulWidget {
@@ -36,6 +37,7 @@ class _ResidenciaAppState extends State<ResidenciaApp> {
         Provider<ApiClient>.value(value: _api),
         Provider<AuthApi>(create: (_) => AuthApi(_api)),
         Provider<DashboardApi>(create: (_) => DashboardApi(_api)),
+        Provider<MaintenanceApi>(create: (_) => MaintenanceApi(_api)),
       ],
       child: MaterialApp.router(
         title: 'Residencia VDN',
