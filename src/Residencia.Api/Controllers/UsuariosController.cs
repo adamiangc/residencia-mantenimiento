@@ -21,13 +21,15 @@ public sealed class UsuariosController : ControllerBase
         IValidator<CreateUsuarioRequest> createV, IValidator<UpdateUsuarioRequest> updateV)
     { _repo = repo; _createV = createV; _updateV = updateV; }
 
-    private string CurrentActor => User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)!.Value;
+    private string CurrentActor =>
+        User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)!.Value;
 
     [HttpGet]
     public async Task<ActionResult<ApiResult<IReadOnlyList<UsuarioDto>>>> GetAll(CancellationToken ct)
     {
         var list = await _repo.GetAllAsync(ct);
-        return Ok(ApiResult<IReadOnlyList<UsuarioDto>>.Success(list.Select(UsuarioDto.From).ToList()));
+        return Ok(ApiResult<IReadOnlyList<UsuarioDto>>.Success(
+            list.Select(UsuarioDto.From).ToList()));
     }
 
     [HttpGet("{uuid}")]
@@ -71,12 +73,26 @@ public sealed class UsuariosController : ControllerBase
         var u = await _repo.GetByUuidAsync(uuid, ct)
             ?? throw ApiException.NotFound("USER_NOT_FOUND", "Usuario no encontrado.");
 
+        // 4.1: protección del último administrador
+        var degradaAdmin =
+            u.Rol == "Administrador" && u.Activo &&
+            (req.Rol != "Administrador" || !req.Activo);
+        if (degradaAdmin)
+        {
+            var activosAdmin = await _repo.CountActiveAdminsAsync(ct);
+            if (activosAdmin <= 1)
+                throw ApiException.Conflict(
+                    "LAST_ADMIN",
+                    "No se puede desactivar ni degradar al último administrador activo.");
+        }
+
         if (!string.IsNullOrEmpty(req.Password))
         {
             u.PasswordHash = BCrypt.Net.BCrypt.HashPassword(req.Password);
             u.DebeCambiarPassword = req.DebeCambiarPassword;
         }
-        u.Rol = req.Rol; u.Activo = req.Activo;
+        u.Rol = req.Rol;
+        u.Activo = req.Activo;
         await _repo.UpdateAsync(u, CurrentActor, ct);
         return Ok(ApiResult<UsuarioDto>.Success(UsuarioDto.From(u)));
     }
@@ -84,6 +100,19 @@ public sealed class UsuariosController : ControllerBase
     [HttpDelete("{uuid}")]
     public async Task<IActionResult> Delete(string uuid, CancellationToken ct)
     {
+        var u = await _repo.GetByUuidAsync(uuid, ct)
+            ?? throw ApiException.NotFound("USER_NOT_FOUND", "Usuario no encontrado.");
+
+        // 4.1: protección del último administrador
+        if (u.Rol == "Administrador" && u.Activo)
+        {
+            var activosAdmin = await _repo.CountActiveAdminsAsync(ct);
+            if (activosAdmin <= 1)
+                throw ApiException.Conflict(
+                    "LAST_ADMIN",
+                    "No se puede eliminar al último administrador activo.");
+        }
+
         await _repo.DeleteAsync(uuid, CurrentActor, ct);
         return NoContent();
     }

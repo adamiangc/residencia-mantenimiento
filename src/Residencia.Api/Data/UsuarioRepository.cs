@@ -106,4 +106,20 @@ public sealed class UsuarioRepository : IUsuarioRepository
         return await conn.ExecuteScalarAsync<long>(
             "SELECT COUNT(*) FROM Usuarios WHERE IsDeleted = 0");
     }
+
+    public async Task<int> CountActiveAdminsAsync(CancellationToken ct = default)
+    {
+        using var conn = _db.CreateProConnection();
+        return await conn.ExecuteScalarAsync<int>(
+            "SELECT COUNT(*) FROM Usuarios WHERE IsDeleted = 0 AND Activo = 1 AND Rol = 'Administrador';");
+    }
+
+    public async Task UpdateLoginAttemptsAsync(string uuid, int intentos,
+        string? bloqueadoHasta, CancellationToken ct = default)
+    {
+        using var conn = _db.CreateProConnection();
+        await conn.ExecuteAsync(
+            "UPDATE Usuarios SET IntentosFallidos = @intentos, BloqueadoHasta = @bloqueadoHasta WHERE Uuid = @uuid;",
+            new { uuid, intentos, bloqueadoHasta });
+    }
 }

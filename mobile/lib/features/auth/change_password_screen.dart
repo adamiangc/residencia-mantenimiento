@@ -64,8 +64,9 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
           actions: [
             IconButton(
               tooltip: 'Cerrar sesión',
-              onPressed:
-                  _loading ? null : () => context.read<AuthService>().logout(),
+              onPressed: _loading
+                  ? null
+                  : () => context.read<AuthService>().logout(),
               icon: const Icon(Icons.logout),
             ),
           ],
@@ -88,16 +89,18 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                           padding: const EdgeInsets.all(12),
                           child: Row(
                             children: [
-                              Icon(Icons.info_outline,
-                                  color:
-                                      theme.colorScheme.onSecondaryContainer),
+                              Icon(
+                                Icons.info_outline,
+                                color: theme.colorScheme.onSecondaryContainer,
+                              ),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
                                   'Debes cambiar la contraseña antes de continuar.',
                                   style: TextStyle(
-                                      color: theme.colorScheme
-                                          .onSecondaryContainer),
+                                    color:
+                                        theme.colorScheme.onSecondaryContainer,
+                                  ),
                                 ),
                               ),
                             ],
@@ -112,11 +115,10 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                         labelText: 'Contraseña actual',
                         prefixIcon: const Icon(Icons.lock_outline),
                         suffixIcon: IconButton(
-                          icon: Icon(_obscure
-                              ? Icons.visibility_off
-                              : Icons.visibility),
-                          onPressed: () =>
-                              setState(() => _obscure = !_obscure),
+                          icon: Icon(
+                            _obscure ? Icons.visibility_off : Icons.visibility,
+                          ),
+                          onPressed: () => setState(() => _obscure = !_obscure),
                         ),
                       ),
                       validator: (v) => (v == null || v.isEmpty)
@@ -132,8 +134,20 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                         prefixIcon: Icon(Icons.lock_reset),
                       ),
                       validator: (v) {
-                        if (v == null || v.length < 6) {
-                          return 'Mínimo 6 caracteres';
+                        if (v == null || v.isEmpty) {
+                          return 'Introduce la nueva contraseña';
+                        }
+                        if (v.length < 8) {
+                          return 'Mínimo 8 caracteres';
+                        }
+                        if (!RegExp(r'[A-Z]').hasMatch(v)) {
+                          return 'Al menos una mayúscula';
+                        }
+                        if (!RegExp(r'[a-z]').hasMatch(v)) {
+                          return 'Al menos una minúscula';
+                        }
+                        if (!RegExp(r'[0-9]').hasMatch(v)) {
+                          return 'Al menos un dígito';
                         }
                         if (v == _currentCtrl.text) {
                           return 'Debe ser distinta a la actual';
@@ -163,15 +177,17 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                         ),
                         child: Row(
                           children: [
-                            Icon(Icons.error_outline,
-                                color: theme.colorScheme.onErrorContainer),
+                            Icon(
+                              Icons.error_outline,
+                              color: theme.colorScheme.onErrorContainer,
+                            ),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
                                 _error!,
                                 style: TextStyle(
-                                    color:
-                                        theme.colorScheme.onErrorContainer),
+                                  color: theme.colorScheme.onErrorContainer,
+                                ),
                               ),
                             ),
                           ],
