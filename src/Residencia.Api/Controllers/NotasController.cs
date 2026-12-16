@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Residencia.Api.Contracts;
 using Residencia.Api.Data;
 using Residencia.Api.DTOs.Notas;
+using Residencia.Api.Services;
 using Residencia.Shared.Models;
 
 namespace Residencia.Api.Controllers;
@@ -16,12 +17,21 @@ public sealed class NotasController : ControllerBase
     private readonly INotaRepository _repo;
     private readonly IValidator<CreateNotaRequest> _createV;
     private readonly IValidator<UpdateNotaRequest> _updateV;
+    private readonly IAuditService _audit;
 
     public NotasController(INotaRepository repo,
-        IValidator<CreateNotaRequest> createV, IValidator<UpdateNotaRequest> updateV)
-    { _repo = repo; _createV = createV; _updateV = updateV; }
+        IValidator<CreateNotaRequest> createV,
+        IValidator<UpdateNotaRequest> updateV,
+        IAuditService audit)
+    {
+        _repo = repo;
+        _createV = createV;
+        _updateV = updateV;
+        _audit = audit;
+    }
 
-    private string CurrentActor => User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)!.Value;
+    private string CurrentActor =>
+        User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)!.Value;
 
     [HttpGet]
     public async Task<ActionResult<ApiPagedResult<IReadOnlyList<NotaDto>>>> GetAll(
@@ -59,6 +69,8 @@ public sealed class NotasController : ControllerBase
             UbicacionUuid = req.UbicacionUuid, Completada = false,
         };
         await _repo.InsertAsync(n, CurrentActor, ct);
+        await _audit.RegistrarAsync(CurrentActor, "CREATE", "Nota",
+            entidadId: n.Uuid, detalle: n.Titulo, ct: ct);
         return CreatedAtAction(nameof(GetByUuid), new { uuid = n.Uuid },
             ApiResult<NotaDto>.Success(NotaDto.From(n)));
     }
@@ -78,6 +90,8 @@ public sealed class NotasController : ControllerBase
         n.UbicacionUuid = req.UbicacionUuid; n.Completada = req.Completada;
         n.PausadoHasta = req.PausadoHasta;
         await _repo.UpdateAsync(n, CurrentActor, ct);
+        await _audit.RegistrarAsync(CurrentActor, "UPDATE", "Nota",
+            entidadId: n.Uuid, detalle: n.Titulo, ct: ct);
         return Ok(ApiResult<NotaDto>.Success(NotaDto.From(n)));
     }
 
@@ -90,6 +104,9 @@ public sealed class NotasController : ControllerBase
             ?? throw ApiException.NotFound("NOTA_NOT_FOUND", "Nota no encontrada.");
         n.Completada = req.Completada;
         await _repo.UpdateAsync(n, CurrentActor, ct);
+        await _audit.RegistrarAsync(CurrentActor,
+            req.Completada ? "COMPLETAR" : "REABRIR", "Nota",
+            entidadId: n.Uuid, detalle: n.Titulo, ct: ct);
         return Ok(ApiResult<NotaDto>.Success(NotaDto.From(n)));
     }
 
@@ -98,6 +115,8 @@ public sealed class NotasController : ControllerBase
     public async Task<IActionResult> Delete(string uuid, CancellationToken ct)
     {
         await _repo.DeleteAsync(uuid, CurrentActor, ct);
+        await _audit.RegistrarAsync(CurrentActor, "DELETE", "Nota",
+            entidadId: uuid, ct: ct);
         return NoContent();
     }
 

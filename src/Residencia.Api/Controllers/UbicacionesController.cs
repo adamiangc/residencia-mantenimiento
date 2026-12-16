@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Residencia.Api.Contracts;
 using Residencia.Api.Data;
 using Residencia.Api.DTOs.Ubicaciones;
+using Residencia.Api.Services;
 using Residencia.Shared.Models;
 
 namespace Residencia.Api.Controllers;
@@ -16,16 +17,22 @@ public sealed class UbicacionesController : ControllerBase
     private readonly IUbicacionRepository _repo;
     private readonly IValidator<CreateUbicacionRequest> _createV;
     private readonly IValidator<UpdateUbicacionRequest> _updateV;
+    private readonly IAuditService _audit;
 
     public UbicacionesController(
         IUbicacionRepository repo,
         IValidator<CreateUbicacionRequest> createV,
-        IValidator<UpdateUbicacionRequest> updateV)
+        IValidator<UpdateUbicacionRequest> updateV,
+        IAuditService audit)
     {
-        _repo = repo; _createV = createV; _updateV = updateV;
+        _repo = repo;
+        _createV = createV;
+        _updateV = updateV;
+        _audit = audit;
     }
 
-    private string CurrentActor => User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)!.Value;
+    private string CurrentActor =>
+        User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)!.Value;
 
     [HttpGet]
     public async Task<ActionResult<ApiPagedResult<IReadOnlyList<UbicacionDto>>>> GetAll(
@@ -60,6 +67,8 @@ public sealed class UbicacionesController : ControllerBase
             Nombre = req.Nombre, Planta = req.Planta, Tipo = req.Tipo, Semaforo = req.Semaforo,
         };
         await _repo.InsertAsync(u, CurrentActor, ct);
+        await _audit.RegistrarAsync(CurrentActor, "CREATE", "Ubicacion",
+            entidadId: u.Uuid, detalle: u.Nombre, ct: ct);
         return CreatedAtAction(nameof(GetByUuid), new { uuid = u.Uuid },
             ApiResult<UbicacionDto>.Success(UbicacionDto.From(u)));
     }
@@ -76,6 +85,8 @@ public sealed class UbicacionesController : ControllerBase
             ?? throw ApiException.NotFound("UBICACION_NOT_FOUND", "Ubicación no encontrada.");
         u.Nombre = req.Nombre; u.Planta = req.Planta; u.Tipo = req.Tipo; u.Semaforo = req.Semaforo;
         await _repo.UpdateAsync(u, CurrentActor, ct);
+        await _audit.RegistrarAsync(CurrentActor, "UPDATE", "Ubicacion",
+            entidadId: u.Uuid, detalle: u.Nombre, ct: ct);
         return Ok(ApiResult<UbicacionDto>.Success(UbicacionDto.From(u)));
     }
 
@@ -84,6 +95,8 @@ public sealed class UbicacionesController : ControllerBase
     public async Task<IActionResult> Delete(string uuid, CancellationToken ct)
     {
         await _repo.DeleteAsync(uuid, CurrentActor, ct);
+        await _audit.RegistrarAsync(CurrentActor, "DELETE", "Ubicacion",
+            entidadId: uuid, ct: ct);
         return NoContent();
     }
 

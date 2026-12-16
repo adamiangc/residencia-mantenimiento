@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Residencia.Api.Contracts;
 using Residencia.Api.Data;
 using Residencia.Api.DTOs.Repuestos;
+using Residencia.Api.Services;
 using Residencia.Shared.Models;
 
 namespace Residencia.Api.Controllers;
@@ -16,12 +17,21 @@ public sealed class RepuestosController : ControllerBase
     private readonly IRepuestoRepository _repo;
     private readonly IValidator<CreateRepuestoRequest> _createV;
     private readonly IValidator<UpdateRepuestoRequest> _updateV;
+    private readonly IAuditService _audit;
 
     public RepuestosController(IRepuestoRepository repo,
-        IValidator<CreateRepuestoRequest> createV, IValidator<UpdateRepuestoRequest> updateV)
-    { _repo = repo; _createV = createV; _updateV = updateV; }
+        IValidator<CreateRepuestoRequest> createV,
+        IValidator<UpdateRepuestoRequest> updateV,
+        IAuditService audit)
+    {
+        _repo = repo;
+        _createV = createV;
+        _updateV = updateV;
+        _audit = audit;
+    }
 
-    private string CurrentActor => User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)!.Value;
+    private string CurrentActor =>
+        User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)!.Value;
 
     [HttpGet]
     public async Task<ActionResult<ApiPagedResult<IReadOnlyList<RepuestoDto>>>> GetAll(
@@ -59,6 +69,8 @@ public sealed class RepuestosController : ControllerBase
             Codigo = req.Codigo, Nombre = req.Nombre, Stock = req.Stock, Minimo = req.Minimo,
         };
         await _repo.InsertAsync(r, CurrentActor, ct);
+        await _audit.RegistrarAsync(CurrentActor, "CREATE", "Repuesto",
+            entidadId: r.Uuid, detalle: $"{r.Codigo} · {r.Nombre}", ct: ct);
         return CreatedAtAction(nameof(GetByUuid), new { uuid = r.Uuid },
             ApiResult<RepuestoDto>.Success(RepuestoDto.From(r)));
     }
@@ -81,6 +93,8 @@ public sealed class RepuestosController : ControllerBase
         r.Codigo = req.Codigo; r.Nombre = req.Nombre;
         r.Stock = req.Stock; r.Minimo = req.Minimo;
         await _repo.UpdateAsync(r, CurrentActor, ct);
+        await _audit.RegistrarAsync(CurrentActor, "UPDATE", "Repuesto",
+            entidadId: r.Uuid, detalle: $"{r.Codigo} · {r.Nombre}", ct: ct);
         return Ok(ApiResult<RepuestoDto>.Success(RepuestoDto.From(r)));
     }
 
@@ -89,6 +103,8 @@ public sealed class RepuestosController : ControllerBase
     public async Task<IActionResult> Delete(string uuid, CancellationToken ct)
     {
         await _repo.DeleteAsync(uuid, CurrentActor, ct);
+        await _audit.RegistrarAsync(CurrentActor, "DELETE", "Repuesto",
+            entidadId: uuid, ct: ct);
         return NoContent();
     }
 

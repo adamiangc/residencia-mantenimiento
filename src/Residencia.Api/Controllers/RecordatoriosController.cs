@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Residencia.Api.Contracts;
 using Residencia.Api.Data;
 using Residencia.Api.DTOs.Recordatorios;
+using Residencia.Api.Services;
 using Residencia.Shared.Models;
 
 namespace Residencia.Api.Controllers;
@@ -16,16 +17,22 @@ public sealed class RecordatoriosController : ControllerBase
     private readonly IRecordatorioRepository _repo;
     private readonly IValidator<CreateRecordatorioRequest> _createV;
     private readonly IValidator<UpdateRecordatorioRequest> _updateV;
+    private readonly IAuditService _audit;
 
     public RecordatoriosController(
         IRecordatorioRepository repo,
         IValidator<CreateRecordatorioRequest> createV,
-        IValidator<UpdateRecordatorioRequest> updateV)
+        IValidator<UpdateRecordatorioRequest> updateV,
+        IAuditService audit)
     {
-        _repo = repo; _createV = createV; _updateV = updateV;
+        _repo = repo;
+        _createV = createV;
+        _updateV = updateV;
+        _audit = audit;
     }
 
-    private string CurrentActor => User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)!.Value;
+    private string CurrentActor =>
+        User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)!.Value;
 
     [HttpGet]
     public async Task<ActionResult<ApiPagedResult<IReadOnlyList<RecordatorioDto>>>> GetAll(
@@ -61,6 +68,8 @@ public sealed class RecordatoriosController : ControllerBase
             Periodicidad = req.Periodicidad, Descripcion = req.Descripcion, Activo = true,
         };
         await _repo.InsertAsync(r, CurrentActor, ct);
+        await _audit.RegistrarAsync(CurrentActor, "CREATE", "Recordatorio",
+            entidadId: r.Uuid, detalle: r.Descripcion, ct: ct);
         return CreatedAtAction(nameof(GetByUuid), new { uuid = r.Uuid },
             ApiResult<RecordatorioDto>.Success(RecordatorioDto.From(r)));
     }
@@ -79,6 +88,8 @@ public sealed class RecordatoriosController : ControllerBase
         r.Periodicidad = req.Periodicidad; r.Descripcion = req.Descripcion;
         r.Activo = req.Activo; r.PausadoHasta = req.PausadoHasta;
         await _repo.UpdateAsync(r, CurrentActor, ct);
+        await _audit.RegistrarAsync(CurrentActor, "UPDATE", "Recordatorio",
+            entidadId: r.Uuid, detalle: r.Descripcion, ct: ct);
         return Ok(ApiResult<RecordatorioDto>.Success(RecordatorioDto.From(r)));
     }
 
@@ -87,6 +98,8 @@ public sealed class RecordatoriosController : ControllerBase
     public async Task<IActionResult> Delete(string uuid, CancellationToken ct)
     {
         await _repo.DeleteAsync(uuid, CurrentActor, ct);
+        await _audit.RegistrarAsync(CurrentActor, "DELETE", "Recordatorio",
+            entidadId: uuid, ct: ct);
         return NoContent();
     }
 

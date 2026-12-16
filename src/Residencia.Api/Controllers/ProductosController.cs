@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Residencia.Api.Contracts;
 using Residencia.Api.Data;
 using Residencia.Api.DTOs.Productos;
+using Residencia.Api.Services;
 using Residencia.Shared.Models;
 
 namespace Residencia.Api.Controllers;
@@ -16,12 +17,21 @@ public sealed class ProductosController : ControllerBase
     private readonly IProductoRepository _repo;
     private readonly IValidator<CreateProductoRequest> _createV;
     private readonly IValidator<UpdateProductoRequest> _updateV;
+    private readonly IAuditService _audit;
 
     public ProductosController(IProductoRepository repo,
-        IValidator<CreateProductoRequest> createV, IValidator<UpdateProductoRequest> updateV)
-    { _repo = repo; _createV = createV; _updateV = updateV; }
+        IValidator<CreateProductoRequest> createV,
+        IValidator<UpdateProductoRequest> updateV,
+        IAuditService audit)
+    {
+        _repo = repo;
+        _createV = createV;
+        _updateV = updateV;
+        _audit = audit;
+    }
 
-    private string CurrentActor => User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)!.Value;
+    private string CurrentActor =>
+        User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)!.Value;
 
     [HttpGet]
     public async Task<ActionResult<ApiPagedResult<IReadOnlyList<ProductoDto>>>> GetAll(
@@ -60,6 +70,8 @@ public sealed class ProductosController : ControllerBase
             Stock = req.Stock, Minimo = req.Minimo,
         };
         await _repo.InsertAsync(p, CurrentActor, ct);
+        await _audit.RegistrarAsync(CurrentActor, "CREATE", "Producto",
+            entidadId: p.Uuid, detalle: $"{p.Codigo} · {p.Descripcion}", ct: ct);
         return CreatedAtAction(nameof(GetByUuid), new { uuid = p.Uuid },
             ApiResult<ProductoDto>.Success(ProductoDto.From(p)));
     }
@@ -82,6 +94,8 @@ public sealed class ProductosController : ControllerBase
         p.Codigo = req.Codigo; p.Descripcion = req.Descripcion;
         p.Stock = req.Stock; p.Minimo = req.Minimo;
         await _repo.UpdateAsync(p, CurrentActor, ct);
+        await _audit.RegistrarAsync(CurrentActor, "UPDATE", "Producto",
+            entidadId: p.Uuid, detalle: $"{p.Codigo} · {p.Descripcion}", ct: ct);
         return Ok(ApiResult<ProductoDto>.Success(ProductoDto.From(p)));
     }
 
@@ -90,6 +104,8 @@ public sealed class ProductosController : ControllerBase
     public async Task<IActionResult> Delete(string uuid, CancellationToken ct)
     {
         await _repo.DeleteAsync(uuid, CurrentActor, ct);
+        await _audit.RegistrarAsync(CurrentActor, "DELETE", "Producto",
+            entidadId: uuid, ct: ct);
         return NoContent();
     }
 

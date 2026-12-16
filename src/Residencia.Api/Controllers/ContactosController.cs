@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Residencia.Api.Contracts;
 using Residencia.Api.Data;
 using Residencia.Api.DTOs.Contactos;
+using Residencia.Api.Services;
 using Residencia.Shared.Models;
 
 namespace Residencia.Api.Controllers;
@@ -16,12 +17,21 @@ public sealed class ContactosController : ControllerBase
     private readonly IContactoRepository _repo;
     private readonly IValidator<CreateContactoRequest> _createV;
     private readonly IValidator<UpdateContactoRequest> _updateV;
+    private readonly IAuditService _audit;
 
     public ContactosController(IContactoRepository repo,
-        IValidator<CreateContactoRequest> createV, IValidator<UpdateContactoRequest> updateV)
-    { _repo = repo; _createV = createV; _updateV = updateV; }
+        IValidator<CreateContactoRequest> createV,
+        IValidator<UpdateContactoRequest> updateV,
+        IAuditService audit)
+    {
+        _repo = repo;
+        _createV = createV;
+        _updateV = updateV;
+        _audit = audit;
+    }
 
-    private string CurrentActor => User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)!.Value;
+    private string CurrentActor =>
+        User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)!.Value;
 
     [HttpGet]
     public async Task<ActionResult<ApiPagedResult<IReadOnlyList<ContactoDto>>>> GetAll(
@@ -57,6 +67,8 @@ public sealed class ContactosController : ControllerBase
             Telefono = req.Telefono, Email = req.Email, Notas = req.Notas,
         };
         await _repo.InsertAsync(c, CurrentActor, ct);
+        await _audit.RegistrarAsync(CurrentActor, "CREATE", "Contacto",
+            entidadId: c.Uuid, detalle: c.Nombre, ct: ct);
         return CreatedAtAction(nameof(GetByUuid), new { uuid = c.Uuid },
             ApiResult<ContactoDto>.Success(ContactoDto.From(c)));
     }
@@ -74,6 +86,8 @@ public sealed class ContactosController : ControllerBase
         c.Nombre = req.Nombre; c.Empresa = req.Empresa;
         c.Telefono = req.Telefono; c.Email = req.Email; c.Notas = req.Notas;
         await _repo.UpdateAsync(c, CurrentActor, ct);
+        await _audit.RegistrarAsync(CurrentActor, "UPDATE", "Contacto",
+            entidadId: c.Uuid, detalle: c.Nombre, ct: ct);
         return Ok(ApiResult<ContactoDto>.Success(ContactoDto.From(c)));
     }
 
@@ -82,6 +96,8 @@ public sealed class ContactosController : ControllerBase
     public async Task<IActionResult> Delete(string uuid, CancellationToken ct)
     {
         await _repo.DeleteAsync(uuid, CurrentActor, ct);
+        await _audit.RegistrarAsync(CurrentActor, "DELETE", "Contacto",
+            entidadId: uuid, ct: ct);
         return NoContent();
     }
 
