@@ -63,6 +63,8 @@ builder.Services.AddScoped<IReportService, ReportService>();
 
 // ---------- 3.6c ----------
 builder.Services.AddScoped<IDashboardService, DashboardService>();
+builder.Services.AddScoped<IHistorialRepository, HistorialRepository>();
+builder.Services.AddScoped<IAuditService, AuditService>();
 
 builder.Services.AddSingleton<IBackupService, BackupService>();
 
@@ -148,6 +150,7 @@ builder.Services.AddHealthChecks();
 
 var app = builder.Build();
 
+app.UseMiddleware<SecurityHeadersMiddleware>();
 app.UseSerilogRequestLogging();
 app.UseMiddleware<ErrorHandlingMiddleware>();
 

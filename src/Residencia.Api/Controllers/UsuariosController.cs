@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Residencia.Api.Contracts;
 using Residencia.Api.Data;
 using Residencia.Api.DTOs.Usuarios;
+using Residencia.Api.Services;
 using Residencia.Shared.Models;
 
 namespace Residencia.Api.Controllers;
@@ -16,10 +17,18 @@ public sealed class UsuariosController : ControllerBase
     private readonly IUsuarioRepository _repo;
     private readonly IValidator<CreateUsuarioRequest> _createV;
     private readonly IValidator<UpdateUsuarioRequest> _updateV;
+    private readonly IAuditService _audit;
 
     public UsuariosController(IUsuarioRepository repo,
-        IValidator<CreateUsuarioRequest> createV, IValidator<UpdateUsuarioRequest> updateV)
-    { _repo = repo; _createV = createV; _updateV = updateV; }
+        IValidator<CreateUsuarioRequest> createV,
+        IValidator<UpdateUsuarioRequest> updateV,
+        IAuditService audit)
+    {
+        _repo = repo;
+        _createV = createV;
+        _updateV = updateV;
+        _audit = audit;
+    }
 
     private string CurrentActor =>
         User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)!.Value;
@@ -55,10 +64,13 @@ public sealed class UsuariosController : ControllerBase
             Uuid = Guid.NewGuid().ToString(),
             Username = req.Username,
             PasswordHash = BCrypt.Net.BCrypt.HashPassword(req.Password),
-            Rol = req.Rol, Activo = req.Activo,
+            Rol = req.Rol,
+            Activo = req.Activo,
             DebeCambiarPassword = req.DebeCambiarPassword,
         };
         await _repo.InsertAsync(u, CurrentActor, ct);
+        await _audit.RegistrarAsync(CurrentActor, "CREATE", "Usuario",
+            entidadId: u.Uuid, detalle: u.Username, ct: ct);
         return CreatedAtAction(nameof(GetByUuid), new { uuid = u.Uuid },
             ApiResult<UsuarioDto>.Success(UsuarioDto.From(u)));
     }
@@ -94,6 +106,8 @@ public sealed class UsuariosController : ControllerBase
         u.Rol = req.Rol;
         u.Activo = req.Activo;
         await _repo.UpdateAsync(u, CurrentActor, ct);
+        await _audit.RegistrarAsync(CurrentActor, "UPDATE", "Usuario",
+            entidadId: u.Uuid, detalle: u.Username, ct: ct);
         return Ok(ApiResult<UsuarioDto>.Success(UsuarioDto.From(u)));
     }
 
@@ -103,7 +117,6 @@ public sealed class UsuariosController : ControllerBase
         var u = await _repo.GetByUuidAsync(uuid, ct)
             ?? throw ApiException.NotFound("USER_NOT_FOUND", "Usuario no encontrado.");
 
-        // 4.1: protección del último administrador
         if (u.Rol == "Administrador" && u.Activo)
         {
             var activosAdmin = await _repo.CountActiveAdminsAsync(ct);
@@ -114,6 +127,8 @@ public sealed class UsuariosController : ControllerBase
         }
 
         await _repo.DeleteAsync(uuid, CurrentActor, ct);
+        await _audit.RegistrarAsync(CurrentActor, "DELETE", "Usuario",
+            entidadId: uuid, detalle: u.Username, ct: ct);
         return NoContent();
     }
 

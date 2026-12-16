@@ -11,9 +11,10 @@ public static class AdminSeeder
         using var scope = sp.CreateScope();
         var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
 
-        // 1) Migración idempotente de columnas nuevas (4.1)
+        // 1) Migraciones idempotentes
         var db = scope.ServiceProvider.GetRequiredService<IDatabaseService>();
         await EnsureUsuariosColumnsAsync(db, logger);
+        await EnsureHistorialColumnsAsync(db, logger);
 
         // 2) Seed admin inicial si no hay usuarios activos
         var repo = scope.ServiceProvider.GetRequiredService<IUsuarioRepository>();
@@ -33,28 +34,12 @@ public static class AdminSeeder
             "Seed: creado usuario 'admin' con contraseña 'admin'. Debe cambiarla en el primer login.");
     }
 
-    /// <summary>
-    /// Añade las columnas <c>IntentosFallidos</c> y <c>BloqueadoHasta</c> a la tabla
-    /// <c>Usuarios</c> si no existen (idempotente). Permite migrar BDs existentes
-    /// sin recrearlas.
-    /// </summary>
     private static async Task EnsureUsuariosColumnsAsync(IDatabaseService db, ILogger logger)
     {
         try
         {
             using var conn = db.CreateProConnection();
-            var existing = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            using (var cmd = conn.CreateCommand())
-            {
-                cmd.CommandText = "PRAGMA table_info(Usuarios);";
-                using var reader = await cmd.ExecuteReaderAsync();
-                while (await reader.ReadAsync())
-                {
-                    // PRAGMA table_info: cid, name, type, notnull, dflt_value, pk
-                    existing.Add(reader.GetString(1));
-                }
-            }
-
+            var existing = await ReadColumnsAsync(conn, "Usuarios");
             if (!existing.Contains("IntentosFallidos"))
             {
                 using var cmd = conn.CreateCommand();
@@ -75,5 +60,53 @@ public static class AdminSeeder
         {
             logger.LogError(ex, "Error en la migración de Usuarios (continuando).");
         }
+    }
+
+    private static async Task EnsureHistorialColumnsAsync(IDatabaseService db, ILogger logger)
+    {
+        try
+        {
+            using var conn = db.CreateProConnection();
+            if (!await TableExistsAsync(conn, "Historial"))
+            {
+                logger.LogWarning(
+                    "Migración: tabla Historial no existe todavía. Se omiten ALTERs.");
+                return;
+            }
+            var existing = await ReadColumnsAsync(conn, "Historial");
+            if (!existing.Contains("UsuarioUuid"))
+            {
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = "ALTER TABLE Historial ADD COLUMN UsuarioUuid TEXT;";
+                await cmd.ExecuteNonQueryAsync();
+                logger.LogInformation("Migración: añadida columna Historial.UsuarioUuid.");
+            }
+        }
+        catch (SqliteException ex)
+        {
+            logger.LogError(ex, "Error en la migración de Historial (continuando).");
+        }
+    }
+
+    private static async Task<HashSet<string>> ReadColumnsAsync(SqliteConnection conn,
+        string tableName)
+    {
+        var existing = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = $"PRAGMA table_info({tableName});";
+        using var reader = await cmd.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+            existing.Add(reader.GetString(1));
+        return existing;
+    }
+
+    private static async Task<bool> TableExistsAsync(SqliteConnection conn, string tableName)
+    {
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText =
+            "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name=@name;";
+        cmd.Parameters.AddWithValue("@name", tableName);
+        var count = Convert.ToInt64(await cmd.ExecuteScalarAsync());
+        return count > 0;
     }
 }
