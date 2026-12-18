@@ -7,6 +7,7 @@ import '../core/theme/app_theme.dart';
 import '../data/auth/auth_api.dart';
 import '../data/auth/auth_service.dart';
 import '../data/dashboard/dashboard_api.dart';
+import '../data/inventory/inventory_api.dart';
 import '../data/maintenance/maintenance_api.dart';
 import '../data/ubicaciones/ubicacion_api.dart';
 import 'router.dart';
@@ -40,6 +41,7 @@ class _ResidenciaAppState extends State<ResidenciaApp> {
         Provider<DashboardApi>(create: (_) => DashboardApi(_api)),
         Provider<MaintenanceApi>(create: (_) => MaintenanceApi(_api)),
         Provider<UbicacionApi>(create: (_) => UbicacionApi(_api)),
+        Provider<InventoryApi>(create: (_) => InventoryApi(_api)),
       ],
       child: MaterialApp.router(
         title: 'Residencia VDN',
