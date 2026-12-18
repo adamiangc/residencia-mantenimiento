@@ -9,6 +9,7 @@ import '../features/maintenance/maintenance_detail_screen.dart';
 import '../features/maintenance/maintenance_form_screen.dart';
 import '../features/maintenance/maintenance_list_screen.dart';
 import '../features/ppcl/ppcl_screen.dart';
+import '../features/recordatorios/recordatorios_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/shell/app_shell.dart';
 
@@ -73,6 +74,11 @@ GoRouter createRouter(AuthService auth) {
             name: 'maintenance-detail',
             builder: (_, state) =>
                 MaintenanceDetailScreen(uuid: state.pathParameters['uuid']!),
+          ),
+          GoRoute(
+            path: '/recordatorios',
+            name: 'recordatorios',
+            builder: (_, _) => const RecordatoriosScreen(),
           ),
           GoRoute(
             path: '/ppcl',

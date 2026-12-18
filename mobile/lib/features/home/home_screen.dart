@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -32,13 +33,17 @@ class _HomeScreenState extends State<HomeScreen> {
     try {
       final api = context.read<DashboardApi>();
       final data = await api.fetch();
-      if (!mounted) return;
+      if (!mounted) {
+        return;
+      }
       setState(() {
         _data = data;
         _loading = false;
       });
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted) {
+        return;
+      }
       setState(() {
         _error = e;
         _loading = false;
@@ -234,29 +239,59 @@ class _DashboardContent extends StatelessWidget {
         ],
 
         const SizedBox(height: 20),
-        _SectionHeader(title: 'Recordatorios'),
-        Row(
-          children: [
-            Expanded(
-              child: _MetricCard(
-                icon: Icons.notifications_active_outlined,
-                label: 'Activos',
-                value: rec.activos,
-                color: theme.colorScheme.primary,
-              ),
+        // --- Sección Recordatorios: clickable → /recordatorios ---
+        InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: () => context.push('/recordatorios'),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8, left: 4, right: 4),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Recordatorios',
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            color: theme.colorScheme.primary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      Icon(Icons.chevron_right,
+                          color: theme.colorScheme.primary),
+                    ],
+                  ),
+                ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _MetricCard(
+                        icon: Icons.notifications_active_outlined,
+                        label: 'Activos',
+                        value: rec.activos,
+                        color: theme.colorScheme.primary,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _MetricCard(
+                        icon: Icons.event_outlined,
+                        label: 'Próximos 7 días',
+                        value: rec.proximos7Dias,
+                        color: rec.proximos7Dias > 0
+                            ? theme.colorScheme.tertiary
+                            : theme.colorScheme.primary,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: _MetricCard(
-                icon: Icons.event_outlined,
-                label: 'Próximos 7 días',
-                value: rec.proximos7Dias,
-                color: rec.proximos7Dias > 0
-                    ? theme.colorScheme.tertiary
-                    : theme.colorScheme.primary,
-              ),
-            ),
-          ],
+          ),
         ),
 
         const SizedBox(height: 20),
@@ -332,7 +367,6 @@ class _DashboardContent extends StatelessWidget {
   }
 
   static String _shortTabla(String key) {
-    // PpclPuntosTerminales → PuntosTerminales, etc.
     if (key.startsWith('Ppcl') && key.length > 4) {
       return key.substring(4);
     }
