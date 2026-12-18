@@ -6,7 +6,7 @@ namespace Residencia.Api.Controllers;
 
 [ApiController]
 [Route("api/informes")]
-[Authorize]
+[Authorize(Roles = "Administrador,Consulta")]
 public sealed class InformesController : ControllerBase
 {
     private readonly IReportService _reports;
