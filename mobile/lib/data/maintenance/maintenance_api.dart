@@ -42,6 +42,35 @@ class MaintenanceApi {
     );
   }
 
+  Future<MantenimientoDto> create({
+    required String ubicacionUuid,
+    required String descripcion,
+    required String tipo,
+    String? fecha,
+    String? fechaProgramada,
+    String? tecnico,
+    bool urgente = false,
+    String? categoria,
+    String? recordatorioUuid,
+  }) {
+    return _http.postData<MantenimientoDto>(
+      '/api/mantenimientos',
+      body: {
+        'ubicacionUuid': ubicacionUuid,
+        'descripcion': descripcion,
+        'tipo': tipo,
+        'fecha': fecha,
+        'fechaProgramada': fechaProgramada,
+        'tecnico': tecnico,
+        'urgente': urgente,
+        'categoria': categoria,
+        'recordatorioUuid': recordatorioUuid,
+      },
+      parse: (data) =>
+          MantenimientoDto.fromJson((data as Map).cast<String, dynamic>()),
+    );
+  }
+
   Future<MantenimientoDto> finalizar(
     String uuid, {
     String finalizadoDesde = 'Movil',

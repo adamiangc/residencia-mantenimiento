@@ -92,6 +92,11 @@ class _MaintenanceListScreenState extends State<MaintenanceListScreen> {
     if (mounted) _loadFirst();
   }
 
+  Future<void> _openCreate() async {
+    await context.push('/maintenance/new');
+    if (mounted) _loadFirst();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -104,6 +109,11 @@ class _MaintenanceListScreenState extends State<MaintenanceListScreen> {
             icon: const Icon(Icons.refresh),
           ),
         ],
+      ),
+      floatingActionButton: FloatingActionButton(
+        tooltip: 'Nuevo mantenimiento',
+        onPressed: _openCreate,
+        child: const Icon(Icons.add),
       ),
       body: Column(
         children: [
@@ -262,8 +272,8 @@ class _MantenimientoCard extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: estadoColor.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(8),
-                      border:
-                          Border.all(color: estadoColor.withValues(alpha: 0.4)),
+                      border: Border.all(
+                          color: estadoColor.withValues(alpha: 0.4)),
                     ),
                     child: Text(
                       item.estado,

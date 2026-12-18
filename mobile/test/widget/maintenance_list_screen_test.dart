@@ -9,7 +9,7 @@ import 'package:residencia_mobile/features/maintenance/maintenance_list_screen.d
 class _FakeMaintenanceApi implements MaintenanceApi {
   _FakeMaintenanceApi(this._handler);
   final Future<PagedResult<MantenimientoDto>> Function(int page, String? estado)
-      _handler;
+  _handler;
 
   @override
   Future<PagedResult<MantenimientoDto>> list({
@@ -18,16 +18,30 @@ class _FakeMaintenanceApi implements MaintenanceApi {
     String? estado,
     String? fechaInicio,
     String? fechaFin,
-  }) =>
-      _handler(page, estado);
+  }) => _handler(page, estado);
 
   @override
   Future<MantenimientoDto> getByUuid(String uuid) async =>
       throw UnimplementedError();
 
   @override
-  Future<MantenimientoDto> finalizar(String uuid,
-      {String finalizadoDesde = 'Movil'}) async {
+  Future<MantenimientoDto> create({
+    required String ubicacionUuid,
+    required String descripcion,
+    required String tipo,
+    String? fecha,
+    String? fechaProgramada,
+    String? tecnico,
+    bool urgente = false,
+    String? categoria,
+    String? recordatorioUuid,
+  }) async => throw UnimplementedError();
+
+  @override
+  Future<MantenimientoDto> finalizar(
+    String uuid, {
+    String finalizadoDesde = 'Movil',
+  }) async {
     throw UnimplementedError();
   }
 
@@ -66,12 +80,17 @@ Widget _wrap(MaintenanceApi api) {
 
 void main() {
   testWidgets('muestra items cuando la API responde', (tester) async {
-    final api = _FakeMaintenanceApi((page, estado) async => PagedResult(
-          items: [_dto('a'), _dto('b', estado: 'EnCurso')],
-          page: 1,
-          pageSize: 20,
-          total: 2,
-        ));
+    final api = _FakeMaintenanceApi(
+      (page, estado) async => PagedResult(
+        items: [
+          _dto('a'),
+          _dto('b', estado: 'EnCurso'),
+        ],
+        page: 1,
+        pageSize: 20,
+        total: 2,
+      ),
+    );
 
     await tester.pumpWidget(_wrap(api));
     await tester.pumpAndSettle();
@@ -85,9 +104,14 @@ void main() {
   });
 
   testWidgets('muestra estado vacío si no hay datos', (tester) async {
-    final api = _FakeMaintenanceApi((page, estado) async =>
-        const PagedResult<MantenimientoDto>(
-            items: [], page: 1, pageSize: 20, total: 0));
+    final api = _FakeMaintenanceApi(
+      (page, estado) async => const PagedResult<MantenimientoDto>(
+        items: [],
+        page: 1,
+        pageSize: 20,
+        total: 0,
+      ),
+    );
 
     await tester.pumpWidget(_wrap(api));
     await tester.pumpAndSettle();
@@ -97,7 +121,8 @@ void main() {
 
   testWidgets('muestra error si la API falla', (tester) async {
     final api = _FakeMaintenanceApi(
-        (page, estado) async => throw Exception('boom'));
+      (page, estado) async => throw Exception('boom'),
+    );
 
     await tester.pumpWidget(_wrap(api));
     await tester.pumpAndSettle();

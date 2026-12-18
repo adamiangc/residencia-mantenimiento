@@ -149,4 +149,42 @@ void main() {
     expect(jsonDecode(captured.body)['motivoRechazo'], 'Falta material');
     expect(r.estado, 'Rechazado');
   });
+
+  test('create envía POST con payload y parsea respuesta', () async {
+    late http.Request captured;
+    final client = ApiClient(
+      baseUrl: 'http://x',
+      inner: MockClient((req) async {
+        captured = req;
+        return http.Response(
+          jsonEncode({'ok': true, 'data': _item('nuevo')}),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }),
+    );
+
+    final api = MaintenanceApi(client);
+    final r = await api.create(
+      ubicacionUuid: 'ub-1',
+      descripcion: 'Revisar filtro',
+      tipo: 'Preventivo',
+      fechaProgramada: '2026-12-20',
+      tecnico: 'Juan',
+      urgente: true,
+      categoria: 'Fontanería',
+    );
+
+    expect(captured.method, 'POST');
+    expect(captured.url.path, '/api/mantenimientos');
+    final body = jsonDecode(captured.body) as Map<String, dynamic>;
+    expect(body['ubicacionUuid'], 'ub-1');
+    expect(body['descripcion'], 'Revisar filtro');
+    expect(body['tipo'], 'Preventivo');
+    expect(body['fechaProgramada'], '2026-12-20');
+    expect(body['tecnico'], 'Juan');
+    expect(body['urgente'], true);
+    expect(body['categoria'], 'Fontanería');
+    expect(r.uuid, 'nuevo');
+  });
 }
