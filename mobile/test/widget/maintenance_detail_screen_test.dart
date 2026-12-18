@@ -82,6 +82,21 @@ class _FakeMaintenanceApi implements MaintenanceApi {
     String? fechaInicio,
     String? fechaFin,
   }) async => const PagedResult(items: [], page: 1, pageSize: 20, total: 0);
+  @override
+  Future<MantenimientoDto> update(
+    String uuid, {
+    required String ubicacionUuid,
+    required String descripcion,
+    required String estado,
+    required String tipo,
+    String? fecha,
+    String? fechaProgramada,
+    String? tecnico,
+    bool urgente = false,
+    String? categoria,
+    String? recordatorioUuid,
+    String? pausadoHasta,
+  }) async => throw UnimplementedError();
 }
 
 MantenimientoDto _dto({

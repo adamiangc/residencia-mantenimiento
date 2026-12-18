@@ -25,8 +25,10 @@ class MaintenanceApi {
     final rawItems = (body['data'] as List?) ?? const [];
     return PagedResult<MantenimientoDto>(
       items: rawItems
-          .map((e) =>
-              MantenimientoDto.fromJson((e as Map).cast<String, dynamic>()))
+          .map(
+            (e) =>
+                MantenimientoDto.fromJson((e as Map).cast<String, dynamic>()),
+          )
           .toList(),
       page: (body['page'] as num?)?.toInt() ?? page,
       pageSize: (body['pageSize'] as num?)?.toInt() ?? pageSize,
@@ -87,6 +89,40 @@ class MaintenanceApi {
     return _http.postData<MantenimientoDto>(
       '/api/mantenimientos/$uuid/rechazar',
       body: {'motivoRechazo': motivoRechazo},
+      parse: (data) =>
+          MantenimientoDto.fromJson((data as Map).cast<String, dynamic>()),
+    );
+  }
+
+  Future<MantenimientoDto> update(
+    String uuid, {
+    required String ubicacionUuid,
+    required String descripcion,
+    required String estado,
+    required String tipo,
+    String? fecha,
+    String? fechaProgramada,
+    String? tecnico,
+    bool urgente = false,
+    String? categoria,
+    String? recordatorioUuid,
+    String? pausadoHasta,
+  }) {
+    return _http.putData<MantenimientoDto>(
+      '/api/mantenimientos/$uuid',
+      body: {
+        'ubicacionUuid': ubicacionUuid,
+        'descripcion': descripcion,
+        'estado': estado,
+        'tipo': tipo,
+        'fecha': fecha,
+        'fechaProgramada': fechaProgramada,
+        'tecnico': tecnico,
+        'urgente': urgente,
+        'categoria': categoria,
+        'recordatorioUuid': recordatorioUuid,
+        'pausadoHasta': pausadoHasta,
+      },
       parse: (data) =>
           MantenimientoDto.fromJson((data as Map).cast<String, dynamic>()),
     );

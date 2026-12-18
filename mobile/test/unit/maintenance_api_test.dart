@@ -187,4 +187,43 @@ void main() {
     expect(body['categoria'], 'Fontanería');
     expect(r.uuid, 'nuevo');
   });
+  test('update envía PUT con payload completo', () async {
+    late http.Request captured;
+    final client = ApiClient(
+      baseUrl: 'http://x',
+      inner: MockClient((req) async {
+        captured = req;
+        return http.Response(
+          jsonEncode({'ok': true, 'data': _item('a')}),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }),
+    );
+
+    final api = MaintenanceApi(client);
+    await api.update(
+      'a',
+      ubicacionUuid: 'ub-1',
+      descripcion: 'Revisar',
+      estado: 'Pendiente',
+      tipo: 'Preventivo',
+      fechaProgramada: '2026-12-20',
+      tecnico: 'Juan',
+      urgente: true,
+      categoria: 'Fontanería',
+    );
+
+    expect(captured.method, 'PUT');
+    expect(captured.url.path, '/api/mantenimientos/a');
+    final body = jsonDecode(captured.body) as Map<String, dynamic>;
+    expect(body['ubicacionUuid'], 'ub-1');
+    expect(body['descripcion'], 'Revisar');
+    expect(body['estado'], 'Pendiente');
+    expect(body['tipo'], 'Preventivo');
+    expect(body['fechaProgramada'], '2026-12-20');
+    expect(body['tecnico'], 'Juan');
+    expect(body['urgente'], true);
+    expect(body['categoria'], 'Fontanería');
+  });
 }

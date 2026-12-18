@@ -3,11 +3,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/maintenance/maintenance_api.dart';
+import '../../data/maintenance/maintenance_models.dart';
 import '../../data/ubicaciones/ubicacion_api.dart';
 import '../../data/ubicaciones/ubicacion_models.dart';
 
 class MaintenanceFormScreen extends StatefulWidget {
-  const MaintenanceFormScreen({super.key});
+  /// null = modo crear; no null = modo editar ese UUID.
+  final String? uuid;
+  const MaintenanceFormScreen({super.key, this.uuid});
 
   @override
   State<MaintenanceFormScreen> createState() => _MaintenanceFormScreenState();
@@ -23,6 +26,11 @@ class _MaintenanceFormScreenState extends State<MaintenanceFormScreen> {
   Object? _ubiError;
   bool _loadingUbi = true;
 
+  // Datos existentes (solo en modo edición)
+  MantenimientoDto? _existing;
+  Object? _loadError;
+  bool _loadingExisting = false;
+
   String? _ubicacionUuid;
   String _tipo = 'Preventivo';
   bool _urgente = false;
@@ -31,10 +39,12 @@ class _MaintenanceFormScreenState extends State<MaintenanceFormScreen> {
   bool _submitting = false;
   String? _submitError;
 
+  bool get _isEdit => widget.uuid != null;
+
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _loadUbicaciones());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadAll());
   }
 
   @override
@@ -45,25 +55,75 @@ class _MaintenanceFormScreenState extends State<MaintenanceFormScreen> {
     super.dispose();
   }
 
-  Future<void> _loadUbicaciones() async {
+  Future<void> _loadAll() async {
     setState(() {
       _loadingUbi = true;
       _ubiError = null;
+      _loadingExisting = _isEdit;
+      _loadError = null;
     });
     try {
-      final api = context.read<UbicacionApi>();
-      final list = await api.list();
-      if (!mounted) return;
+      final ubiApi = context.read<UbicacionApi>();
+      final list = await ubiApi.list();
+      if (!mounted) {
+        return;
+      }
       setState(() {
         _ubicaciones = list;
         _loadingUbi = false;
       });
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted) {
+        return;
+      }
       setState(() {
         _ubiError = e;
         _loadingUbi = false;
       });
+    }
+
+    if (_isEdit) {
+      try {
+        final api = context.read<MaintenanceApi>();
+        final m = await api.getByUuid(widget.uuid!);
+        if (!mounted) {
+          return;
+        }
+        _applyExisting(m);
+        setState(() {
+          _existing = m;
+          _loadingExisting = false;
+        });
+      } catch (e) {
+        if (!mounted) {
+          return;
+        }
+        setState(() {
+          _loadError = e;
+          _loadingExisting = false;
+        });
+      }
+    }
+  }
+
+  void _applyExisting(MantenimientoDto m) {
+    _ubicacionUuid = m.ubicacionUuid;
+    _tipo = m.tipo == 'Correctivo' ? 'Correctivo' : 'Preventivo';
+    _urgente = m.urgente;
+    _fechaProgramada = _parseDate(m.fechaProgramada);
+    _descCtrl.text = m.descripcion;
+    _tecnicoCtrl.text = m.tecnico ?? '';
+    _categoriaCtrl.text = m.categoria ?? '';
+  }
+
+  static DateTime? _parseDate(String? s) {
+    if (s == null || s.isEmpty) {
+      return null;
+    }
+    try {
+      return DateTime.parse(s);
+    } catch (_) {
+      return null;
     }
   }
 
@@ -72,14 +132,18 @@ class _MaintenanceFormScreenState extends State<MaintenanceFormScreen> {
     final d = await showDatePicker(
       context: context,
       initialDate: _fechaProgramada ?? now,
-      firstDate: now.subtract(const Duration(days: 365)),
+      firstDate: now.subtract(const Duration(days: 365 * 2)),
       lastDate: now.add(const Duration(days: 365 * 5)),
     );
-    if (d != null) setState(() => _fechaProgramada = d);
+    if (d != null) {
+      setState(() => _fechaProgramada = d);
+    }
   }
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (!_formKey.currentState!.validate()) {
+      return;
+    }
     final ubicUuid = _ubicacionUuid;
     if (ubicUuid == null || ubicUuid.isEmpty) {
       setState(() => _submitError = 'Selecciona una ubicación');
@@ -93,21 +157,45 @@ class _MaintenanceFormScreenState extends State<MaintenanceFormScreen> {
       final api = context.read<MaintenanceApi>();
       final tecnico = _tecnicoCtrl.text.trim();
       final categoria = _categoriaCtrl.text.trim();
-      await api.create(
-        ubicacionUuid: ubicUuid,
-        descripcion: _descCtrl.text.trim(),
-        tipo: _tipo,
-        fechaProgramada: _fechaProgramada == null
-            ? null
-            : _fmtDate(_fechaProgramada!),
-        tecnico: tecnico.isEmpty ? null : tecnico,
-        urgente: _urgente,
-        categoria: categoria.isEmpty ? null : categoria,
-      );
-      if (!mounted) return;
+      final fechaProg = _fechaProgramada == null
+          ? null
+          : _fmtDate(_fechaProgramada!);
+
+      if (_isEdit) {
+        final prev = _existing!;
+        await api.update(
+          widget.uuid!,
+          ubicacionUuid: ubicUuid,
+          descripcion: _descCtrl.text.trim(),
+          estado: prev.estado,
+          tipo: _tipo,
+          fecha: prev.fecha,
+          fechaProgramada: fechaProg,
+          tecnico: tecnico.isEmpty ? null : tecnico,
+          urgente: _urgente,
+          categoria: categoria.isEmpty ? null : categoria,
+          recordatorioUuid: prev.recordatorioUuid,
+          pausadoHasta: prev.pausadoHasta,
+        );
+      } else {
+        await api.create(
+          ubicacionUuid: ubicUuid,
+          descripcion: _descCtrl.text.trim(),
+          tipo: _tipo,
+          fechaProgramada: fechaProg,
+          tecnico: tecnico.isEmpty ? null : tecnico,
+          urgente: _urgente,
+          categoria: categoria.isEmpty ? null : categoria,
+        );
+      }
+      if (!mounted) {
+        return;
+      }
       context.pop(true);
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted) {
+        return;
+      }
       setState(() {
         _submitting = false;
         _submitError = e.toString();
@@ -117,15 +205,69 @@ class _MaintenanceFormScreenState extends State<MaintenanceFormScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final showBottomBar = !_loadingUbi && _ubiError == null;
+    final title = _isEdit ? 'Editar mantenimiento' : 'Nuevo mantenimiento';
+    final showBottomBar =
+        !_loadingUbi &&
+        _ubiError == null &&
+        !_loadingExisting &&
+        _loadError == null;
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Nuevo mantenimiento')),
-      body: _loadingUbi
-          ? const Center(child: CircularProgressIndicator())
-          : _ubiError != null
-          ? _buildUbiError()
-          : _buildForm(),
+      appBar: AppBar(title: Text(title)),
+      body: _buildBody(),
       bottomNavigationBar: showBottomBar ? _buildBottomBar() : null,
+    );
+  }
+
+  Widget _buildBody() {
+    if (_loadingUbi || _loadingExisting) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (_ubiError != null) {
+      return _buildError(
+        'No se pudieron cargar las ubicaciones',
+        _ubiError!,
+        _loadAll,
+      );
+    }
+    if (_loadError != null) {
+      return _buildError(
+        'No se pudo cargar el mantenimiento',
+        _loadError!,
+        _loadAll,
+      );
+    }
+    return _buildForm();
+  }
+
+  Widget _buildError(String title, Object error, VoidCallback onRetry) {
+    final theme = Theme.of(context);
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.cloud_off, size: 56, color: theme.colorScheme.error),
+            const SizedBox(height: 12),
+            Text(title, style: theme.textTheme.titleMedium),
+            const SizedBox(height: 4),
+            Text(
+              error.toString(),
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: onRetry,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Reintentar'),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -174,41 +316,7 @@ class _MaintenanceFormScreenState extends State<MaintenanceFormScreen> {
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : const Icon(Icons.save),
-              label: const Text('Crear mantenimiento'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildUbiError() {
-    final theme = Theme.of(context);
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.cloud_off, size: 56, color: theme.colorScheme.error),
-            const SizedBox(height: 12),
-            Text(
-              'No se pudieron cargar las ubicaciones',
-              style: theme.textTheme.titleMedium,
-            ),
-            const SizedBox(height: 4),
-            Text(
-              _ubiError.toString(),
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 16),
-            FilledButton.icon(
-              onPressed: _loadUbicaciones,
-              icon: const Icon(Icons.refresh),
-              label: const Text('Reintentar'),
+              label: Text(_isEdit ? 'Guardar cambios' : 'Crear mantenimiento'),
             ),
           ],
         ),

@@ -25,6 +25,7 @@ class _FakeMaintenanceApi implements MaintenanceApi {
   Map<String, dynamic>? lastPayload;
 
   Future<MantenimientoDto> Function(Map<String, dynamic>)? onCreate;
+  Future<MantenimientoDto> Function(String uuid)? onGet;
 
   @override
   Future<MantenimientoDto> create({
@@ -54,6 +55,22 @@ class _FakeMaintenanceApi implements MaintenanceApi {
   }
 
   @override
+  Future<MantenimientoDto> update(
+    String uuid, {
+    required String ubicacionUuid,
+    required String descripcion,
+    required String estado,
+    required String tipo,
+    String? fecha,
+    String? fechaProgramada,
+    String? tecnico,
+    bool urgente = false,
+    String? categoria,
+    String? recordatorioUuid,
+    String? pausadoHasta,
+  }) async => throw UnimplementedError();
+
+  @override
   Future<PagedResult<MantenimientoDto>> list({
     int page = 1,
     int pageSize = 20,
@@ -63,21 +80,20 @@ class _FakeMaintenanceApi implements MaintenanceApi {
   }) async => const PagedResult(items: [], page: 1, pageSize: 20, total: 0);
 
   @override
-  Future<MantenimientoDto> getByUuid(String uuid) async =>
-      throw UnimplementedError();
+  Future<MantenimientoDto> getByUuid(String uuid) async {
+    if (onGet != null) return onGet!(uuid);
+    throw UnimplementedError();
+  }
 
   @override
   Future<MantenimientoDto> finalizar(
     String uuid, {
     String finalizadoDesde = 'Movil',
-  }) async {
-    throw UnimplementedError();
-  }
+  }) async => throw UnimplementedError();
 
   @override
-  Future<MantenimientoDto> rechazar(String uuid, String motivoRechazo) async {
-    throw UnimplementedError();
-  }
+  Future<MantenimientoDto> rechazar(String uuid, String motivoRechazo) async =>
+      throw UnimplementedError();
 }
 
 UbicacionDto _ubi(String uuid, String nombre, {String? planta}) => UbicacionDto(
@@ -109,6 +125,25 @@ MantenimientoDto _dto() => MantenimientoDto(
   fechaModificacion: '2026-12-01T00:00:00Z',
 );
 
+MantenimientoDto _dtoEdit() => MantenimientoDto(
+  uuid: 'mant-1',
+  ubicacionUuid: 'ub-1',
+  descripcion: 'Descripción existente',
+  fecha: null,
+  fechaProgramada: '2026-12-20',
+  tecnico: 'Juan',
+  urgente: false,
+  estado: 'Pendiente',
+  tipo: 'Correctivo',
+  categoria: 'Fontanería',
+  recordatorioUuid: null,
+  finalizadoDesde: null,
+  motivoRechazo: null,
+  pausadoHasta: null,
+  fechaCreacion: '2026-12-01T00:00:00Z',
+  fechaModificacion: '2026-12-01T00:00:00Z',
+);
+
 Widget _wrap({
   required MaintenanceApi maintApi,
   required UbicacionApi ubicApi,
@@ -119,6 +154,20 @@ Widget _wrap({
       Provider<UbicacionApi>.value(value: ubicApi),
     ],
     child: const MaterialApp(home: MaintenanceFormScreen()),
+  );
+}
+
+Widget _wrapForm({
+  required MaintenanceApi maintApi,
+  required UbicacionApi ubicApi,
+  String? uuid,
+}) {
+  return MultiProvider(
+    providers: [
+      Provider<MaintenanceApi>.value(value: maintApi),
+      Provider<UbicacionApi>.value(value: ubicApi),
+    ],
+    child: MaterialApp(home: MaintenanceFormScreen(uuid: uuid)),
   );
 }
 
@@ -158,6 +207,7 @@ void main() {
     );
     expect(find.text('Urgente'), findsOneWidget);
   });
+
   testWidgets('validación vacía: no llama a la API y muestra errores', (
     tester,
   ) async {
@@ -186,5 +236,32 @@ void main() {
 
     expect(find.text('No se pudieron cargar las ubicaciones'), findsOneWidget);
     expect(find.text('Reintentar'), findsOneWidget);
+  });
+
+  testWidgets('modo edición: precarga los campos con los datos existentes', (
+    tester,
+  ) async {
+    final ubicApi = _FakeUbicacionApi([
+      _ubi('ub-1', 'Sala A', planta: 'Baja'),
+      _ubi('ub-2', 'Caldera'),
+    ]);
+    final maintApi = _FakeMaintenanceApi();
+    maintApi.onGet = (uuid) async => _dtoEdit();
+
+    await tester.pumpWidget(
+      _wrapForm(maintApi: maintApi, ubicApi: ubicApi, uuid: 'mant-1'),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Editar mantenimiento'), findsOneWidget);
+    expect(find.text('Sala A · Baja'), findsOneWidget);
+    expect(find.text('Descripción existente'), findsOneWidget);
+    expect(find.text('Correctivo'), findsOneWidget);
+    expect(find.text('Juan'), findsOneWidget);
+    expect(find.text('Fontanería'), findsOneWidget);
+    expect(
+      find.widgetWithText(FilledButton, 'Guardar cambios'),
+      findsOneWidget,
+    );
   });
 }

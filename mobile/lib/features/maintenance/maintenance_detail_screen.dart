@@ -6,6 +6,8 @@ import '../../data/maintenance/maintenance_api.dart';
 import '../../data/maintenance/maintenance_models.dart';
 import '../../shared/widgets/async_view.dart';
 
+import 'package:go_router/go_router.dart';
+
 class MaintenanceDetailScreen extends StatefulWidget {
   final String uuid;
   const MaintenanceDetailScreen({super.key, required this.uuid});
@@ -82,15 +84,14 @@ class _MaintenanceDetailScreenState extends State<MaintenanceDetailScreen> {
         _data = updated;
         _actionLoading = false;
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Mantenimiento finalizado')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Mantenimiento finalizado')));
     } catch (e) {
       if (!mounted) return;
       setState(() => _actionLoading = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo finalizar: $e')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('No se pudo finalizar: $e')));
     }
   }
 
@@ -137,16 +138,20 @@ class _MaintenanceDetailScreenState extends State<MaintenanceDetailScreen> {
         _data = updated;
         _actionLoading = false;
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Mantenimiento rechazado')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Mantenimiento rechazado')));
     } catch (e) {
       if (!mounted) return;
       setState(() => _actionLoading = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo rechazar: $e')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('No se pudo rechazar: $e')));
     }
+  }
+
+  Future<void> _editar() async {
+    await context.push('/maintenance/${widget.uuid}/edit');
+    if (mounted) _load();
   }
 
   @override
@@ -162,6 +167,12 @@ class _MaintenanceDetailScreenState extends State<MaintenanceDetailScreen> {
       appBar: AppBar(
         title: const Text('Detalle'),
         actions: [
+          if (puedeActuar && activo && _data != null)
+            IconButton(
+              tooltip: 'Editar',
+              onPressed: _actionLoading ? null : _editar,
+              icon: const Icon(Icons.edit_outlined),
+            ),
           IconButton(
             tooltip: 'Recargar',
             onPressed: _loading || _actionLoading ? null : _load,
@@ -188,8 +199,7 @@ class _MaintenanceDetailScreenState extends State<MaintenanceDetailScreen> {
                         icon: const Icon(Icons.block),
                         label: const Text('Rechazar'),
                         style: OutlinedButton.styleFrom(
-                          foregroundColor:
-                              Theme.of(context).colorScheme.error,
+                          foregroundColor: Theme.of(context).colorScheme.error,
                         ),
                       ),
                     ),
@@ -201,7 +211,9 @@ class _MaintenanceDetailScreenState extends State<MaintenanceDetailScreen> {
                             ? const SizedBox(
                                 width: 16,
                                 height: 16,
-                                child: CircularProgressIndicator(strokeWidth: 2),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
                               )
                             : const Icon(Icons.check),
                         label: const Text('Finalizar'),
@@ -232,15 +244,19 @@ class _DetailContent extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (item.urgente) ...[
-              Icon(Icons.priority_high,
-                  color: theme.colorScheme.error, size: 28),
+              Icon(
+                Icons.priority_high,
+                color: theme.colorScheme.error,
+                size: 28,
+              ),
               const SizedBox(width: 4),
             ],
             Expanded(
               child: Text(
                 item.descripcion,
-                style: theme.textTheme.headlineSmall
-                    ?.copyWith(fontWeight: FontWeight.w600),
+                style: theme.textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ],
@@ -253,8 +269,7 @@ class _DetailContent extends StatelessWidget {
               decoration: BoxDecoration(
                 color: estadoColor.withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(8),
-                border:
-                    Border.all(color: estadoColor.withValues(alpha: 0.4)),
+                border: Border.all(color: estadoColor.withValues(alpha: 0.4)),
               ),
               child: Text(
                 item.estado,
@@ -267,8 +282,10 @@ class _DetailContent extends StatelessWidget {
             if (item.urgente) ...[
               const SizedBox(width: 8),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: theme.colorScheme.errorContainer,
                   borderRadius: BorderRadius.circular(8),
@@ -359,8 +376,7 @@ class _DetailContent extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(Icons.block,
-                      color: theme.colorScheme.onErrorContainer),
+                  Icon(Icons.block, color: theme.colorScheme.onErrorContainer),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
@@ -389,7 +405,8 @@ class _DetailContent extends StatelessWidget {
           ),
         ],
 
-        if (item.finalizadoDesde != null && item.finalizadoDesde!.isNotEmpty) ...[
+        if (item.finalizadoDesde != null &&
+            item.finalizadoDesde!.isNotEmpty) ...[
           const SizedBox(height: 16),
           _Section(title: 'Finalización'),
           Card(
@@ -518,8 +535,9 @@ class _Row extends StatelessWidget {
               children: [
                 Text(
                   label,
-                  style: theme.textTheme.bodySmall
-                      ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                 ),
                 const SizedBox(height: 2),
                 Text(

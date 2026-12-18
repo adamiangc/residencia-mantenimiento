@@ -38,6 +38,22 @@ class _FakeMaintenanceApi implements MaintenanceApi {
   }) async => throw UnimplementedError();
 
   @override
+  Future<MantenimientoDto> update(
+    String uuid, {
+    required String ubicacionUuid,
+    required String descripcion,
+    required String estado,
+    required String tipo,
+    String? fecha,
+    String? fechaProgramada,
+    String? tecnico,
+    bool urgente = false,
+    String? categoria,
+    String? recordatorioUuid,
+    String? pausadoHasta,
+  }) async => throw UnimplementedError();
+
+  @override
   Future<MantenimientoDto> finalizar(
     String uuid, {
     String finalizadoDesde = 'Movil',

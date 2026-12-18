@@ -63,11 +63,16 @@ GoRouter createRouter(AuthService auth) {
             builder: (_, _) => const MaintenanceFormScreen(),
           ),
           GoRoute(
+            path: '/maintenance/:uuid/edit',
+            name: 'maintenance-edit',
+            builder: (_, state) =>
+                MaintenanceFormScreen(uuid: state.pathParameters['uuid']!),
+          ),
+          GoRoute(
             path: '/maintenance/:uuid',
             name: 'maintenance-detail',
-            builder: (_, state) => MaintenanceDetailScreen(
-              uuid: state.pathParameters['uuid']!,
-            ),
+            builder: (_, state) =>
+                MaintenanceDetailScreen(uuid: state.pathParameters['uuid']!),
           ),
           GoRoute(
             path: '/ppcl',
