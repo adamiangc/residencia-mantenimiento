@@ -125,7 +125,15 @@ class PpclFieldSpec {
   });
 }
 
+/// Campos comunes a las 9 tablas PPCL (todos NOT NULL en BD en algún caso):
+/// - PuntoMuestreoUuid: NOT NULL en las 9 tablas → requerido
+/// - Estado / Observaciones / Medidas / Firma: nullable
 const _commonMeta = <PpclFieldSpec>[
+  PpclFieldSpec(
+      key: 'PuntoMuestreoUuid',
+      label: 'Punto de muestreo (UUID)',
+      type: PpclFieldType.text,
+      required: true),
   PpclFieldSpec(key: 'Estado', label: 'Estado', type: PpclFieldType.text),
   PpclFieldSpec(
       key: 'Observaciones', label: 'Observaciones', type: PpclFieldType.text),
@@ -138,10 +146,6 @@ const ppclFieldsBySlug = <String, List<PpclFieldSpec>>{
     PpclFieldSpec(
         key: 'Fecha', label: 'Fecha', type: PpclFieldType.date, required: true),
     PpclFieldSpec(
-        key: 'PuntoMuestreoUuid',
-        label: 'Punto de muestreo (UUID)',
-        type: PpclFieldType.text),
-    PpclFieldSpec(
         key: 'TFria', label: 'T. fría (°C)', type: PpclFieldType.number),
     PpclFieldSpec(
         key: 'TCal', label: 'T. caliente (°C)', type: PpclFieldType.number),
@@ -150,9 +154,9 @@ const ppclFieldsBySlug = <String, List<PpclFieldSpec>>{
     ..._commonMeta,
   ],
   'apertura-semanal': [
-    PpclFieldSpec(key: 'Semana', label: 'Semana', type: PpclFieldType.text),
     PpclFieldSpec(
         key: 'Fecha', label: 'Fecha', type: PpclFieldType.date, required: true),
+    PpclFieldSpec(key: 'Semana', label: 'Semana', type: PpclFieldType.number),
     PpclFieldSpec(
         key: 'PuntosAbiertos',
         label: 'Puntos abiertos',
@@ -160,15 +164,15 @@ const ppclFieldsBySlug = <String, List<PpclFieldSpec>>{
     ..._commonMeta,
   ],
   'purga-acumulador': [
-    PpclFieldSpec(key: 'Semana', label: 'Semana', type: PpclFieldType.text),
     PpclFieldSpec(
         key: 'Fecha', label: 'Fecha', type: PpclFieldType.date, required: true),
+    PpclFieldSpec(key: 'Semana', label: 'Semana', type: PpclFieldType.number),
     ..._commonMeta,
   ],
   'turbidez': [
-    PpclFieldSpec(key: 'Semana', label: 'Semana', type: PpclFieldType.text),
     PpclFieldSpec(
         key: 'Fecha', label: 'Fecha', type: PpclFieldType.date, required: true),
+    PpclFieldSpec(key: 'Semana', label: 'Semana', type: PpclFieldType.number),
     PpclFieldSpec(
         key: 'TurbidezFria',
         label: 'Turbidez fría (NTU)',
@@ -201,9 +205,9 @@ const ppclFieldsBySlug = <String, List<PpclFieldSpec>>{
     ..._commonMeta,
   ],
   'depositos-afch': [
-    PpclFieldSpec(key: 'Semana', label: 'Semana', type: PpclFieldType.text),
     PpclFieldSpec(
         key: 'Fecha', label: 'Fecha', type: PpclFieldType.date, required: true),
+    PpclFieldSpec(key: 'Semana', label: 'Semana', type: PpclFieldType.number),
     PpclFieldSpec(
         key: 'Temperatura',
         label: 'Temperatura (°C)',
