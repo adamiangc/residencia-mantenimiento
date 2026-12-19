@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../../data/maintenance/maintenance_models.dart';
 import '../../data/recordatorios/recordatorio_api.dart';
 import '../../data/recordatorios/recordatorio_models.dart';
 
@@ -248,8 +247,9 @@ class _RecordatorioCard extends StatelessWidget {
                     (item.descripcion == null || item.descripcion!.isEmpty)
                         ? '(Sin descripción)'
                         : item.descripcion!,
-                    style: theme.textTheme.titleMedium
-                        ?.copyWith(fontWeight: FontWeight.w600),
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -280,17 +280,10 @@ class _RecordatorioCard extends StatelessWidget {
                     color: fechaColor,
                   ),
                 if (item.periodicidad != null && item.periodicidad!.isNotEmpty)
-                  _MetaChip(
-                    icon: Icons.repeat,
-                    text: item.periodicidad!,
-                  ),
+                  _MetaChip(icon: Icons.repeat, text: item.periodicidad!),
                 if (item.tipo != null && item.tipo!.isNotEmpty)
-                  _MetaChip(
-                    icon: Icons.category_outlined,
-                    text: item.tipo!,
-                  ),
-                if (item.pausadoHasta != null &&
-                    item.pausadoHasta!.isNotEmpty)
+                  _MetaChip(icon: Icons.category_outlined, text: item.tipo!),
+                if (item.pausadoHasta != null && item.pausadoHasta!.isNotEmpty)
                   _MetaChip(
                     icon: Icons.pause_circle_outline,
                     text: 'Pausado hasta ${item.pausadoHasta!}',
@@ -378,8 +371,9 @@ class _ErrorView extends StatelessWidget {
             Text(
               error.toString(),
               textAlign: TextAlign.center,
-              style: theme.textTheme.bodySmall
-                  ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
             const SizedBox(height: 16),
             FilledButton.icon(
@@ -407,22 +401,27 @@ class _EmptyView extends StatelessWidget {
         physics: const AlwaysScrollableScrollPhysics(),
         children: [
           const SizedBox(height: 120),
-          Icon(Icons.inbox_outlined,
-              size: 64, color: theme.colorScheme.onSurfaceVariant),
+          Icon(
+            Icons.inbox_outlined,
+            size: 64,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
           const SizedBox(height: 8),
           Center(
             child: Text(
               'Sin recordatorios',
-              style: theme.textTheme.titleMedium
-                  ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              style: theme.textTheme.titleMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
           ),
           const SizedBox(height: 4),
           Center(
             child: Text(
               'Prueba con otro filtro',
-              style: theme.textTheme.bodySmall
-                  ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
           ),
         ],
