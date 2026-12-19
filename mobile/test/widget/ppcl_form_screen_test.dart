@@ -5,6 +5,8 @@ import 'package:provider/provider.dart';
 import 'package:residencia_mobile/data/maintenance/maintenance_models.dart';
 import 'package:residencia_mobile/data/ppcl/ppcl_api.dart';
 import 'package:residencia_mobile/data/ppcl/ppcl_models.dart';
+import 'package:residencia_mobile/data/puntos_muestreo/punto_muestreo_api.dart';
+import 'package:residencia_mobile/data/puntos_muestreo/punto_muestreo_models.dart';
 import 'package:residencia_mobile/features/ppcl/ppcl_form_screen.dart';
 
 class _FakePpclApi implements PpclApi {
@@ -49,6 +51,34 @@ class _FakePpclApi implements PpclApi {
   Future<PpclMesAgregado> getMes(String mes) => throw UnimplementedError();
 }
 
+class _FakePuntoMuestreoApi implements PuntoMuestreoApi {
+  @override
+  Future<PagedResult<PuntoMuestreoDto>> list({
+    int page = 1,
+    int pageSize = 200,
+    String? search,
+  }) async =>
+      PagedResult(
+        items: const [
+          PuntoMuestreoDto(
+            uuid: 'pm-1',
+            nombre: 'Punto habitación 205',
+            fechaCreacion: '2026-12-01T00:00:00Z',
+            fechaModificacion: '2026-12-01T00:00:00Z',
+          ),
+          PuntoMuestreoDto(
+            uuid: 'pm-2',
+            nombre: 'Punto caldera',
+            fechaCreacion: '2026-12-01T00:00:00Z',
+            fechaModificacion: '2026-12-01T00:00:00Z',
+          ),
+        ],
+        page: 1,
+        pageSize: 200,
+        total: 2,
+      );
+}
+
 PpclRecordDto _dtoNew() => PpclRecordDto(
       uuid: 'nuevo-1',
       datos: const {},
@@ -71,8 +101,11 @@ PpclRecordDto _existing() => PpclRecordDto(
     );
 
 Widget _wrap(PpclApi api, {String slug = 'cloro-ph', String? uuid}) {
-  return Provider<PpclApi>.value(
-    value: api,
+  return MultiProvider(
+    providers: [
+      Provider<PpclApi>.value(value: api),
+      Provider<PuntoMuestreoApi>.value(value: _FakePuntoMuestreoApi()),
+    ],
     child: MaterialApp(
       home: PpclFormScreen(slug: slug, uuid: uuid),
     ),
@@ -89,8 +122,8 @@ void main() {
     expect(find.widgetWithText(TextFormField, 'Fecha *'), findsOneWidget);
     expect(find.widgetWithText(TextFormField, 'Cloro (mg/L)'), findsOneWidget);
     expect(find.widgetWithText(TextFormField, 'pH'), findsOneWidget);
-    expect(find.widgetWithText(TextFormField, 'Punto de muestreo (UUID) *'),
-        findsOneWidget);
+    // El dropdown de Punto de muestreo ahora es un DropdownButtonFormField.
+    expect(find.text('Punto de muestreo *'), findsOneWidget);
   });
 
   testWidgets('modo crear: submit llama create con payload y Mes',
@@ -99,9 +132,12 @@ void main() {
     await tester.pumpWidget(_wrap(api));
     await tester.pumpAndSettle();
 
-    await tester.enterText(
-        find.widgetWithText(TextFormField, 'Punto de muestreo (UUID) *'),
-        'pm-1');
+    // Abre el dropdown y elige "Punto habitación 205"
+    await tester.tap(find.byType(DropdownButtonFormField<String>).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Punto habitación 205').last);
+    await tester.pumpAndSettle();
+
     await tester.enterText(
         find.widgetWithText(TextFormField, 'Fecha *'), '2026-12-20');
     await tester.enterText(
@@ -134,9 +170,8 @@ void main() {
     final cloroField = tester.widget<TextFormField>(
         find.widgetWithText(TextFormField, 'Cloro (mg/L)'));
     expect(cloroField.controller?.text, '0.7');
-    final pmField = tester.widget<TextFormField>(find.widgetWithText(
-        TextFormField, 'Punto de muestreo (UUID) *'));
-    expect(pmField.controller?.text, 'pm-1');
+    // El dropdown debe mostrar el nombre del punto precargado.
+    expect(find.text('Punto habitación 205'), findsOneWidget);
   });
 
   testWidgets('modo edición: submit llama update con payload', (tester) async {
@@ -171,16 +206,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(api.updateCalls, 0);
 
-    // Cambiamos Cloro → marca dirty y programa timer
     await tester.enterText(
         find.widgetWithText(TextFormField, 'Cloro (mg/L)'), '0.9');
     await tester.pump();
 
-    // Antes de 8s no debe haber autoguardado
     await tester.pump(const Duration(seconds: 5));
     expect(api.updateCalls, 0);
 
-    // Pasados 8s se dispara
     await tester.pump(const Duration(seconds: 4));
     await tester.pumpAndSettle();
     expect(api.updateCalls, 1);
@@ -194,7 +226,6 @@ void main() {
     await tester.pumpWidget(_wrap(api, uuid: 'x'));
     await tester.pumpAndSettle();
 
-    // No tocamos nada → esperamos 10s
     await tester.pump(const Duration(seconds: 10));
     await tester.pumpAndSettle();
     expect(api.updateCalls, 0);

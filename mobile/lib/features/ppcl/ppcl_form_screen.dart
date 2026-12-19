@@ -7,6 +7,8 @@ import 'package:provider/provider.dart';
 import '../../data/ppcl/ppcl_api.dart';
 import '../../data/ppcl/ppcl_models.dart';
 import '../../data/ppcl/ppcl_semaforo.dart';
+import '../../data/puntos_muestreo/punto_muestreo_api.dart';
+import '../../data/puntos_muestreo/punto_muestreo_models.dart';
 
 class PpclFormScreen extends StatefulWidget {
   final String slug;
@@ -18,8 +20,6 @@ class PpclFormScreen extends StatefulWidget {
 }
 
 class _PpclFormScreenState extends State<PpclFormScreen> {
-  /// Debounce del autoguardado. Solo se programa cuando hay cambios
-  /// y solo se ejecuta si el formulario es válido.
   static const _autoSaveDelay = Duration(seconds: 8);
 
   final _formKey = GlobalKey<FormState>();
@@ -36,7 +36,14 @@ class _PpclFormScreenState extends State<PpclFormScreen> {
   Timer? _autoSaveTimer;
   String? _submitError;
 
+  /// Puntos de muestreo cargados si algún field es dropdown con ese catálogo.
+  List<PuntoMuestreoDto>? _puntosMuestreo;
+  Object? _puntosError;
+
   bool get _isEdit => widget.uuid != null;
+
+  bool get _needsPuntosMuestreo =>
+      _fields.any((f) => f.optionsKey == 'puntos-muestreo');
 
   @override
   void initState() {
@@ -45,7 +52,7 @@ class _PpclFormScreenState extends State<PpclFormScreen> {
     for (final f in _fields) {
       _controllers[f.key] = TextEditingController();
     }
-    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadAll());
   }
 
   @override
@@ -57,7 +64,24 @@ class _PpclFormScreenState extends State<PpclFormScreen> {
     super.dispose();
   }
 
-  Future<void> _load() async {
+  Future<void> _loadAll() async {
+    if (_needsPuntosMuestreo) {
+      try {
+        final api = context.read<PuntoMuestreoApi>();
+        final res = await api.list();
+        if (!mounted) return;
+        setState(() {
+          _puntosMuestreo = res.items;
+          _puntosError = null;
+        });
+      } catch (e) {
+        if (!mounted) return;
+        setState(() {
+          _puntosError = e;
+        });
+      }
+    }
+
     if (!_isEdit) return;
     setState(() {
       _loading = true;
@@ -87,9 +111,6 @@ class _PpclFormScreenState extends State<PpclFormScreen> {
     }
   }
 
-  /// Se llama en cada cambio de campo:
-  /// - fuerza rebuild para refrescar semáforos
-  /// - si estamos editando, marca dirty y reprograma el autoguardado
   void _onFieldChanged() {
     setState(() {});
     if (!_isEdit) return;
@@ -102,8 +123,6 @@ class _PpclFormScreenState extends State<PpclFormScreen> {
     });
   }
 
-  /// Validación silenciosa (no muestra errores). Solo se usa para decidir
-  /// si merece la pena autoguardar.
   bool _canAutoSave() {
     for (final f in _fields) {
       final v = _controllers[f.key]!.text.trim();
@@ -135,8 +154,6 @@ class _PpclFormScreenState extends State<PpclFormScreen> {
         _lastSavedAt = DateTime.now();
       });
     } catch (_) {
-      // Autoguardado silencioso: si falla, se queda dirty y se
-      // reintenta en el próximo cambio.
       if (!mounted) return;
       setState(() => _saving = false);
     }
@@ -294,7 +311,7 @@ class _PpclFormScreenState extends State<PpclFormScreen> {
             ),
             const SizedBox(height: 16),
             FilledButton.icon(
-              onPressed: _load,
+              onPressed: _loadAll,
               icon: const Icon(Icons.refresh),
               label: const Text('Reintentar'),
             ),
@@ -377,8 +394,6 @@ class _PpclFormScreenState extends State<PpclFormScreen> {
     );
   }
 
-  /// Semaforo para un campo (helper + color).
-  /// Devuelve null si no aplica o si el valor está vacío.
   SemaforoEstado? _semaforo(PpclFieldSpec f) {
     final v = _controllers[f.key]!.text.trim();
     if (v.isEmpty) return null;
@@ -390,6 +405,12 @@ class _PpclFormScreenState extends State<PpclFormScreen> {
   Widget _buildField(PpclFieldSpec f) {
     final label = f.required ? '${f.label} *' : f.label;
     final ctrl = _controllers[f.key]!;
+
+    // Dropdown (puntos de muestreo)
+    if (f.type == PpclFieldType.dropdown) {
+      return _buildDropdownField(f, label, ctrl);
+    }
+
     final s = _semaforo(f);
     final helperText = switch (s) {
       null => null,
@@ -436,6 +457,7 @@ class _PpclFormScreenState extends State<PpclFormScreen> {
       PpclFieldType.number => 'Número',
       PpclFieldType.text => null,
       PpclFieldType.date => null,
+      PpclFieldType.dropdown => null,
     };
     return TextFormField(
       controller: ctrl,
@@ -457,6 +479,91 @@ class _PpclFormScreenState extends State<PpclFormScreen> {
         }
         if (f.type == PpclFieldType.number) {
           if (num.tryParse(s) == null) return 'Número inválido';
+        }
+        return null;
+      },
+    );
+  }
+
+  Widget _buildDropdownField(
+    PpclFieldSpec f,
+    String label,
+    TextEditingController ctrl,
+  ) {
+    final puntos = _puntosMuestreo;
+    if (f.optionsKey == 'puntos-muestreo' && puntos == null) {
+      return InputDecorator(
+        decoration: InputDecoration(
+          labelText: label,
+          border: const OutlineInputBorder(),
+          errorText: _puntosError == null
+              ? null
+              : 'No se pudieron cargar los puntos de muestreo',
+        ),
+        child: _puntosError == null
+            ? const SizedBox(
+                height: 20,
+                child: Center(
+                  child: SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                ),
+              )
+            : Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  onPressed: () {
+                    setState(() {
+                      _puntosMuestreo = null;
+                      _puntosError = null;
+                    });
+                    _loadAll();
+                  },
+                  child: const Text('Reintentar'),
+                ),
+              ),
+      );
+    }
+
+    final items = (puntos ?? const <PuntoMuestreoDto>[])
+        .map((p) => DropdownMenuItem<String>(
+              value: p.uuid,
+              child: Text(p.nombre, overflow: TextOverflow.ellipsis),
+            ))
+        .toList();
+
+    // Si el valor actual no está en la lista (p.ej. se borró el punto), lo
+    // añadimos como entrada "fantasma" para no romper el dropdown.
+    final currentVal = ctrl.text.trim();
+    if (currentVal.isNotEmpty && !items.any((i) => i.value == currentVal)) {
+      items.insert(
+        0,
+        DropdownMenuItem<String>(
+          value: currentVal,
+          child: Text('(desconocido) $currentVal',
+              overflow: TextOverflow.ellipsis),
+        ),
+      );
+    }
+
+    return DropdownButtonFormField<String>(
+      initialValue: currentVal.isEmpty ? null : currentVal,
+      isExpanded: true,
+      decoration: InputDecoration(
+        labelText: label,
+        prefixIcon: const Icon(Icons.place_outlined),
+        border: const OutlineInputBorder(),
+      ),
+      items: items,
+      onChanged: (v) {
+        ctrl.text = v ?? '';
+        _onFieldChanged();
+      },
+      validator: (v) {
+        if (f.required && (v == null || v.isEmpty)) {
+          return '${f.label} es obligatorio';
         }
         return null;
       },

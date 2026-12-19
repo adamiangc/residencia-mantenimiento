@@ -11,6 +11,7 @@ import '../data/inventory/inventory_api.dart';
 import '../data/maintenance/maintenance_api.dart';
 import '../data/notas/nota_api.dart';
 import '../data/ppcl/ppcl_api.dart';
+import '../data/puntos_muestreo/punto_muestreo_api.dart';
 import '../data/recordatorios/recordatorio_api.dart';
 import '../data/sync/sync_client.dart';
 import '../data/sync/sync_controller.dart';
@@ -44,7 +45,6 @@ class _ResidenciaAppState extends State<ResidenciaApp> {
   @override
   void initState() {
     super.initState();
-    // fire and forget: carga lastSyncAt desde prefs
     _syncController.loadLastSyncAt();
   }
 
@@ -69,6 +69,7 @@ class _ResidenciaAppState extends State<ResidenciaApp> {
         Provider<RecordatorioApi>(create: (_) => RecordatorioApi(_api)),
         Provider<NotaApi>(create: (_) => NotaApi(_api)),
         Provider<PpclApi>(create: (_) => PpclApi(_api)),
+        Provider<PuntoMuestreoApi>(create: (_) => PuntoMuestreoApi(_api)),
         ChangeNotifierProvider<SyncController>.value(
             value: _syncController),
       ],

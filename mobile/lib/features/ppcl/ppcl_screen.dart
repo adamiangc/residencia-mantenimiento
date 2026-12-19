@@ -4,10 +4,12 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:printing/printing.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/ppcl/ppcl_api.dart';
 import '../../data/ppcl/ppcl_models.dart';
+import 'ppcl_chuleta_pdf.dart';
 
 class PpclScreen extends StatefulWidget {
   const PpclScreen({super.key});
@@ -25,6 +27,7 @@ class _PpclScreenState extends State<PpclScreen>
   DateTime _mes = DateTime(DateTime.now().year, DateTime.now().month, 1);
   int _reloadKey = 0;
   bool _exporting = false;
+  bool _printing = false;
 
   String get _mesSlug =>
       '${_mes.year.toString().padLeft(4, '0')}-'
@@ -144,6 +147,37 @@ $jsonBody
     );
   }
 
+  Future<void> _openChuleta() async {
+    if (_printing) return;
+    setState(() => _printing = true);
+    try {
+      final api = context.read<PpclApi>();
+      final agg = await api.getMes(_mesSlug);
+
+      // Ordenar por el orden de ppclTablas.
+      final data = <(String, List<PpclRecordDto>)>[];
+      for (final t in ppclTablas) {
+        final list = agg.porTabla[t.entidad] ?? const <PpclRecordDto>[];
+        data.add((t.label, list));
+      }
+
+      final bytes = await PpclChuletaPdf.build(mes: _mesSlug, data: data);
+      if (!mounted) return;
+      setState(() => _printing = false);
+
+      await Printing.layoutPdf(
+        onLayout: (_) async => bytes,
+        name: 'chuleta_ppcl_$_mesSlug',
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _printing = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('No se pudo generar el PDF: $e')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -157,7 +191,18 @@ $jsonBody
             icon: const Icon(Icons.today),
           ),
           IconButton(
-            tooltip: 'Exportar mes',
+            tooltip: 'Chuleta PDF',
+            onPressed: _printing ? null : _openChuleta,
+            icon: _printing
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.picture_as_pdf_outlined),
+          ),
+          IconButton(
+            tooltip: 'Exportar mes (TXT)',
             onPressed: _exporting ? null : _exportMonth,
             icon: _exporting
                 ? const SizedBox(

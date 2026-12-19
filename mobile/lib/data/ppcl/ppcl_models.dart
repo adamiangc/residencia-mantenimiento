@@ -110,30 +110,37 @@ const ppclTablas = <PpclTabla>[
 
 // --- 7.8b: campos por tabla para el formulario dinámico ---
 
-enum PpclFieldType { text, number, date }
+enum PpclFieldType { text, number, date, dropdown }
 
 class PpclFieldSpec {
   final String key;
   final String label;
   final PpclFieldType type;
   final bool required;
+
+  /// Solo para `dropdown`: clave lógica del catálogo que carga el form.
+  /// Actualmente soportado: `puntos-muestreo`.
+  final String? optionsKey;
+
   const PpclFieldSpec({
     required this.key,
     required this.label,
     required this.type,
     this.required = false,
+    this.optionsKey,
   });
 }
 
 /// Campos comunes a las 9 tablas PPCL (todos NOT NULL en BD en algún caso):
-/// - PuntoMuestreoUuid: NOT NULL en las 9 tablas → requerido
+/// - PuntoMuestreoUuid: NOT NULL en las 9 tablas → requerido, ahora dropdown
 /// - Estado / Observaciones / Medidas / Firma: nullable
 const _commonMeta = <PpclFieldSpec>[
   PpclFieldSpec(
       key: 'PuntoMuestreoUuid',
-      label: 'Punto de muestreo (UUID)',
-      type: PpclFieldType.text,
-      required: true),
+      label: 'Punto de muestreo',
+      type: PpclFieldType.dropdown,
+      required: true,
+      optionsKey: 'puntos-muestreo'),
   PpclFieldSpec(key: 'Estado', label: 'Estado', type: PpclFieldType.text),
   PpclFieldSpec(
       key: 'Observaciones', label: 'Observaciones', type: PpclFieldType.text),
