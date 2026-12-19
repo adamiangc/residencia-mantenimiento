@@ -104,4 +104,64 @@ void main() {
     expect(r.uuid, 'x');
     expect(r.datos['Cloro'], 0.7);
   });
+
+  test('PpclApi.create envía POST con payload', () async {
+    late http.Request captured;
+    final client = ApiClient(
+      baseUrl: 'http://x',
+      inner: MockClient((req) async {
+        captured = req;
+        return http.Response(
+          jsonEncode({'ok': true, 'data': _rec('nuevo')}),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }),
+    );
+
+    final r = await PpclApi(client).create('cloro-ph', {
+      'Fecha': '2026-12-20',
+      'Cloro': 0.7,
+      'Ph': 7.2,
+      'Mes': '2026-12',
+    });
+
+    expect(captured.method, 'POST');
+    expect(captured.url.path, '/api/ppcl/cloro-ph');
+    final body = jsonDecode(captured.body) as Map<String, dynamic>;
+    expect(body['Fecha'], '2026-12-20');
+    expect(body['Cloro'], 0.7);
+    expect(body['Ph'], 7.2);
+    expect(body['Mes'], '2026-12');
+    expect(r.uuid, 'nuevo');
+  });
+
+  test('PpclApi.update envía PUT con payload', () async {
+    late http.Request captured;
+    final client = ApiClient(
+      baseUrl: 'http://x',
+      inner: MockClient((req) async {
+        captured = req;
+        return http.Response(
+          jsonEncode({'ok': true, 'data': _rec('x')}),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }),
+    );
+
+    await PpclApi(client).update('cloro-ph', 'x', {
+      'Fecha': '2026-12-21',
+      'Cloro': 0.9,
+      'Ph': 7.4,
+      'Mes': '2026-12',
+    });
+
+    expect(captured.method, 'PUT');
+    expect(captured.url.path, '/api/ppcl/cloro-ph/x');
+    final body = jsonDecode(captured.body) as Map<String, dynamic>;
+    expect(body['Fecha'], '2026-12-21');
+    expect(body['Cloro'], 0.9);
+    expect(body['Ph'], 7.4);
+  });
 }

@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -11,12 +12,24 @@ class PpclScreen extends StatefulWidget {
   State<PpclScreen> createState() => _PpclScreenState();
 }
 
-class _PpclScreenState extends State<PpclScreen> {
+class _PpclScreenState extends State<PpclScreen>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabController = TabController(
+    length: ppclTablas.length,
+    vsync: this,
+  );
   DateTime _mes = DateTime(DateTime.now().year, DateTime.now().month, 1);
+  int _reloadKey = 0;
 
   String get _mesSlug =>
       '${_mes.year.toString().padLeft(4, '0')}-'
       '${_mes.month.toString().padLeft(2, '0')}';
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
+  }
 
   void _shiftMes(int delta) {
     setState(() {
@@ -31,72 +44,90 @@ class _PpclScreenState extends State<PpclScreen> {
     });
   }
 
+  Future<void> _openCreate() async {
+    final slug = ppclTablas[_tabController.index].slug;
+    final r = await context.push<bool>('/ppcl/$slug/new');
+    if (r == true && mounted) {
+      setState(() => _reloadKey++);
+    }
+  }
+
+  Future<void> _openEdit(String slug, PpclRecordDto item) async {
+    final r = await context.push<bool>('/ppcl/$slug/${item.uuid}/edit');
+    if (r == true && mounted) {
+      setState(() => _reloadKey++);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return DefaultTabController(
-      length: ppclTablas.length,
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('PPCL'),
-          actions: [
-            IconButton(
-              tooltip: 'Mes actual',
-              onPressed: _goToday,
-              icon: const Icon(Icons.today),
-            ),
-          ],
-          bottom: PreferredSize(
-            preferredSize: const Size.fromHeight(104),
-            child: Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: Row(
-                    children: [
-                      IconButton(
-                        tooltip: 'Mes anterior',
-                        onPressed: () => _shiftMes(-1),
-                        icon: const Icon(Icons.chevron_left),
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('PPCL'),
+        actions: [
+          IconButton(
+            tooltip: 'Mes actual',
+            onPressed: _goToday,
+            icon: const Icon(Icons.today),
+          ),
+        ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(104),
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Row(
+                  children: [
+                    IconButton(
+                      tooltip: 'Mes anterior',
+                      onPressed: () => _shiftMes(-1),
+                      icon: const Icon(Icons.chevron_left),
+                    ),
+                    Expanded(
+                      child: Text(
+                        _monthLabel(_mes),
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w600),
                       ),
-                      Expanded(
-                        child: Text(
-                          _monthLabel(_mes),
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.titleMedium
-                              ?.copyWith(fontWeight: FontWeight.w600),
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: 'Mes siguiente',
-                        onPressed: () => _shiftMes(1),
-                        icon: const Icon(Icons.chevron_right),
-                      ),
-                    ],
-                  ),
-                ),
-                TabBar(
-                  isScrollable: true,
-                  tabs: [
-                    for (final t in ppclTablas) Tab(text: t.label),
+                    ),
+                    IconButton(
+                      tooltip: 'Mes siguiente',
+                      onPressed: () => _shiftMes(1),
+                      icon: const Icon(Icons.chevron_right),
+                    ),
                   ],
                 ),
-              ],
-            ),
+              ),
+              TabBar(
+                controller: _tabController,
+                isScrollable: true,
+                tabs: [
+                  for (final t in ppclTablas) Tab(text: t.label),
+                ],
+              ),
+            ],
           ),
         ),
-        // La clave con el mes fuerza rebuild del TabBarView al cambiar de mes,
-        // de modo que todas las tablas se recargan con el nuevo mes.
-        body: TabBarView(
-          key: ValueKey(_mesSlug),
-          children: [
-            for (final t in ppclTablas)
-              _PpclTabContent(
-                slug: t.slug,
-                mes: _mesSlug,
-              ),
-          ],
-        ),
+      ),
+      floatingActionButton: FloatingActionButton(
+        tooltip: 'Nuevo registro',
+        onPressed: _openCreate,
+        child: const Icon(Icons.add),
+      ),
+      body: TabBarView(
+        controller: _tabController,
+        children: [
+          for (final t in ppclTablas)
+            _PpclTabContent(
+              key: ValueKey('${t.slug}-$_mesSlug-$_reloadKey'),
+              slug: t.slug,
+              mes: _mesSlug,
+              onTapRecord: (item) => _openEdit(t.slug, item),
+            ),
+        ],
       ),
     );
   }
@@ -113,7 +144,13 @@ class _PpclScreenState extends State<PpclScreen> {
 class _PpclTabContent extends StatefulWidget {
   final String slug;
   final String mes;
-  const _PpclTabContent({required this.slug, required this.mes});
+  final void Function(PpclRecordDto)? onTapRecord;
+  const _PpclTabContent({
+    super.key,
+    required this.slug,
+    required this.mes,
+    this.onTapRecord,
+  });
 
   @override
   State<_PpclTabContent> createState() => _PpclTabContentState();
@@ -208,7 +245,13 @@ class _PpclTabContentState extends State<_PpclTabContent>
             : const SizedBox(height: 8),
         itemBuilder: (context, i) {
           if (i == _items.length) return _buildFooter();
-          return _PpclRecordCard(item: _items[i]);
+          final item = _items[i];
+          return _PpclRecordCard(
+            item: item,
+            onTap: widget.onTapRecord == null
+                ? null
+                : () => widget.onTapRecord!(item),
+          );
         },
       ),
     );
@@ -253,18 +296,17 @@ class _PpclTabContentState extends State<_PpclTabContent>
 
 class _PpclRecordCard extends StatelessWidget {
   final PpclRecordDto item;
-  const _PpclRecordCard({required this.item});
+  final VoidCallback? onTap;
+  const _PpclRecordCard({required this.item, this.onTap});
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    // Fecha: preferimos "Fecha" del datos; si no, fechaCreacion.
     final fecha = item.datos['Fecha']?.toString() ??
         item.datos['fecha']?.toString() ??
         item.fechaCreacion;
 
-    // Pares clave=valor no vacíos (limitados para no saturar la card).
     final pares = <String>[];
     item.datos.forEach((k, v) {
       if (v == null) return;
@@ -275,36 +317,40 @@ class _PpclRecordCard extends StatelessWidget {
 
     return Card(
       margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.water_drop_outlined,
-                    color: theme.colorScheme.primary),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    fecha.isEmpty ? '(Sin fecha)' : fecha,
-                    style: theme.textTheme.titleSmall
-                        ?.copyWith(fontWeight: FontWeight.w600),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.water_drop_outlined,
+                      color: theme.colorScheme.primary),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      fecha.isEmpty ? '(Sin fecha)' : fecha,
+                      style: theme.textTheme.titleSmall
+                          ?.copyWith(fontWeight: FontWeight.w600),
+                    ),
                   ),
+                ],
+              ),
+              if (pares.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Text(
+                  pares.join(' · '),
+                  style: theme.textTheme.bodySmall
+                      ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ],
-            ),
-            if (pares.isNotEmpty) ...[
-              const SizedBox(height: 6),
-              Text(
-                pares.join(' · '),
-                style: theme.textTheme.bodySmall
-                    ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis,
-              ),
             ],
-          ],
+          ),
         ),
       ),
     );

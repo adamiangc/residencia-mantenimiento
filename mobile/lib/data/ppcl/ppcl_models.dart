@@ -49,12 +49,10 @@ class PpclMesAgregado {
   }
 }
 
-/// Metadatos de una tabla PPCL. Los slugs coinciden con `SlugToEntidad`
-/// del `PpclController` del backend.
 class PpclTabla {
   final String slug;
   final String label;
-  final String entidad; // PascalCase, solo para debug/tests
+  final String entidad;
   const PpclTabla({
     required this.slug,
     required this.label,
@@ -109,3 +107,132 @@ const ppclTablas = <PpclTabla>[
     entidad: 'PpclIncendios',
   ),
 ];
+
+// --- 7.8b: campos por tabla para el formulario dinámico ---
+
+enum PpclFieldType { text, number, date }
+
+class PpclFieldSpec {
+  final String key;
+  final String label;
+  final PpclFieldType type;
+  final bool required;
+  const PpclFieldSpec({
+    required this.key,
+    required this.label,
+    required this.type,
+    this.required = false,
+  });
+}
+
+const _commonMeta = <PpclFieldSpec>[
+  PpclFieldSpec(key: 'Estado', label: 'Estado', type: PpclFieldType.text),
+  PpclFieldSpec(
+      key: 'Observaciones', label: 'Observaciones', type: PpclFieldType.text),
+  PpclFieldSpec(key: 'Medidas', label: 'Medidas', type: PpclFieldType.text),
+  PpclFieldSpec(key: 'Firma', label: 'Firma', type: PpclFieldType.text),
+];
+
+const ppclFieldsBySlug = <String, List<PpclFieldSpec>>{
+  'puntos-terminales': [
+    PpclFieldSpec(
+        key: 'Fecha', label: 'Fecha', type: PpclFieldType.date, required: true),
+    PpclFieldSpec(
+        key: 'PuntoMuestreoUuid',
+        label: 'Punto de muestreo (UUID)',
+        type: PpclFieldType.text),
+    PpclFieldSpec(
+        key: 'TFria', label: 'T. fría (°C)', type: PpclFieldType.number),
+    PpclFieldSpec(
+        key: 'TCal', label: 'T. caliente (°C)', type: PpclFieldType.number),
+    PpclFieldSpec(
+        key: 'Cloro', label: 'Cloro (mg/L)', type: PpclFieldType.number),
+    ..._commonMeta,
+  ],
+  'apertura-semanal': [
+    PpclFieldSpec(key: 'Semana', label: 'Semana', type: PpclFieldType.text),
+    PpclFieldSpec(
+        key: 'Fecha', label: 'Fecha', type: PpclFieldType.date, required: true),
+    PpclFieldSpec(
+        key: 'PuntosAbiertos',
+        label: 'Puntos abiertos',
+        type: PpclFieldType.text),
+    ..._commonMeta,
+  ],
+  'purga-acumulador': [
+    PpclFieldSpec(key: 'Semana', label: 'Semana', type: PpclFieldType.text),
+    PpclFieldSpec(
+        key: 'Fecha', label: 'Fecha', type: PpclFieldType.date, required: true),
+    ..._commonMeta,
+  ],
+  'turbidez': [
+    PpclFieldSpec(key: 'Semana', label: 'Semana', type: PpclFieldType.text),
+    PpclFieldSpec(
+        key: 'Fecha', label: 'Fecha', type: PpclFieldType.date, required: true),
+    PpclFieldSpec(
+        key: 'TurbidezFria',
+        label: 'Turbidez fría (NTU)',
+        type: PpclFieldType.number),
+    PpclFieldSpec(
+        key: 'TurbidezCal',
+        label: 'Turbidez caliente (NTU)',
+        type: PpclFieldType.number),
+    PpclFieldSpec(
+        key: 'PuntoRevisado',
+        label: 'Punto revisado',
+        type: PpclFieldType.text),
+    ..._commonMeta,
+  ],
+  'cloro-ph': [
+    PpclFieldSpec(
+        key: 'Fecha', label: 'Fecha', type: PpclFieldType.date, required: true),
+    PpclFieldSpec(
+        key: 'Cloro', label: 'Cloro (mg/L)', type: PpclFieldType.number),
+    PpclFieldSpec(key: 'Ph', label: 'pH', type: PpclFieldType.number),
+    PpclFieldSpec(
+        key: 'PuntoRevisado',
+        label: 'Punto revisado',
+        type: PpclFieldType.text),
+    ..._commonMeta,
+  ],
+  'purga-mensual': [
+    PpclFieldSpec(
+        key: 'Fecha', label: 'Fecha', type: PpclFieldType.date, required: true),
+    ..._commonMeta,
+  ],
+  'depositos-afch': [
+    PpclFieldSpec(key: 'Semana', label: 'Semana', type: PpclFieldType.text),
+    PpclFieldSpec(
+        key: 'Fecha', label: 'Fecha', type: PpclFieldType.date, required: true),
+    PpclFieldSpec(
+        key: 'Temperatura',
+        label: 'Temperatura (°C)',
+        type: PpclFieldType.number),
+    PpclFieldSpec(
+        key: 'Deposito', label: 'Depósito', type: PpclFieldType.text),
+    ..._commonMeta,
+  ],
+  'acumulador-retorno': [
+    PpclFieldSpec(
+        key: 'Fecha', label: 'Fecha', type: PpclFieldType.date, required: true),
+    PpclFieldSpec(
+        key: 'Acumulador',
+        label: 'Acumulador (°C)',
+        type: PpclFieldType.number),
+    PpclFieldSpec(
+        key: 'Retorno', label: 'Retorno (°C)', type: PpclFieldType.number),
+    ..._commonMeta,
+  ],
+  'incendios': [
+    PpclFieldSpec(
+        key: 'Fecha', label: 'Fecha', type: PpclFieldType.date, required: true),
+    PpclFieldSpec(
+        key: 'Temperatura',
+        label: 'Temperatura (°C)',
+        type: PpclFieldType.number),
+    PpclFieldSpec(
+        key: 'Cloro', label: 'Cloro (mg/L)', type: PpclFieldType.number),
+    PpclFieldSpec(key: 'Ph', label: 'pH', type: PpclFieldType.number),
+    ..._commonMeta,
+  ],
+};

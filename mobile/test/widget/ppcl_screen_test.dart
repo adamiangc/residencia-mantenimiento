@@ -33,6 +33,15 @@ class _FakePpclApi implements PpclApi {
   @override
   Future<PpclRecordDto> getByUuid(String slug, String uuid) =>
       throw UnimplementedError();
+
+  @override
+  Future<PpclRecordDto> create(String slug, Map<String, dynamic> payload) =>
+      throw UnimplementedError();
+
+  @override
+  Future<PpclRecordDto> update(
+          String slug, String uuid, Map<String, dynamic> payload) =>
+      throw UnimplementedError();
 }
 
 PpclRecordDto _rec(String uuid, {String? fecha}) => PpclRecordDto(
@@ -61,7 +70,7 @@ String _currentMes() {
 }
 
 void main() {
-  testWidgets('muestra las 9 tabs y el mes actual', (tester) async {
+  testWidgets('muestra las 9 tabs, selector de mes y FAB', (tester) async {
     final api = _FakePpclApi();
     api.handler = (_, _, _) async =>
         const PagedResult(items: [], page: 1, pageSize: 20, total: 0);
@@ -75,6 +84,7 @@ void main() {
     expect(find.byIcon(Icons.chevron_left), findsOneWidget);
     expect(find.byIcon(Icons.chevron_right), findsOneWidget);
     expect(find.byIcon(Icons.today), findsOneWidget);
+    expect(find.byType(FloatingActionButton), findsOneWidget);
   });
 
   testWidgets('carga la primera tabla con el mes actual', (tester) async {

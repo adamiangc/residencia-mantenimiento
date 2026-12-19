@@ -6,7 +6,6 @@ class PpclApi {
   final ApiClient _http;
   PpclApi(this._http);
 
-  /// GET /api/ppcl/{tabla}?mes=yyyy-MM&page=&pageSize=
   Future<PagedResult<PpclRecordDto>> listByTabla(
     String slug, {
     String? mes,
@@ -32,7 +31,6 @@ class PpclApi {
     );
   }
 
-  /// GET /api/ppcl/mes/{mes} → todas las tablas del mes.
   Future<PpclMesAgregado> getMes(String mes) {
     return _http.getData<PpclMesAgregado>(
       '/api/ppcl/mes/$mes',
@@ -44,6 +42,27 @@ class PpclApi {
   Future<PpclRecordDto> getByUuid(String slug, String uuid) {
     return _http.getData<PpclRecordDto>(
       '/api/ppcl/$slug/$uuid',
+      parse: (data) =>
+          PpclRecordDto.fromJson((data as Map).cast<String, dynamic>()),
+    );
+  }
+
+  /// POST /api/ppcl/{slug} — el backend acepta un JSON libre y lo mapea a columnas.
+  Future<PpclRecordDto> create(String slug, Map<String, dynamic> payload) {
+    return _http.postData<PpclRecordDto>(
+      '/api/ppcl/$slug',
+      body: payload,
+      parse: (data) =>
+          PpclRecordDto.fromJson((data as Map).cast<String, dynamic>()),
+    );
+  }
+
+  /// PUT /api/ppcl/{slug}/{uuid} — reemplaza el registro completo.
+  Future<PpclRecordDto> update(
+      String slug, String uuid, Map<String, dynamic> payload) {
+    return _http.putData<PpclRecordDto>(
+      '/api/ppcl/$slug/$uuid',
+      body: payload,
       parse: (data) =>
           PpclRecordDto.fromJson((data as Map).cast<String, dynamic>()),
     );

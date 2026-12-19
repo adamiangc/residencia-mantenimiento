@@ -10,6 +10,7 @@ import '../features/maintenance/maintenance_form_screen.dart';
 import '../features/maintenance/maintenance_list_screen.dart';
 import '../features/notas/nota_form_screen.dart';
 import '../features/notas/notas_screen.dart';
+import '../features/ppcl/ppcl_form_screen.dart';
 import '../features/ppcl/ppcl_screen.dart';
 import '../features/recordatorios/recordatorios_screen.dart';
 import '../features/settings/settings_screen.dart';
@@ -102,6 +103,20 @@ GoRouter createRouter(AuthService auth) {
             path: '/ppcl',
             name: 'ppcl',
             builder: (_, _) => const PpclScreen(),
+          ),
+          GoRoute(
+            path: '/ppcl/:slug/new',
+            name: 'ppcl-new',
+            builder: (_, state) =>
+                PpclFormScreen(slug: state.pathParameters['slug']!),
+          ),
+          GoRoute(
+            path: '/ppcl/:slug/:uuid/edit',
+            name: 'ppcl-edit',
+            builder: (_, state) => PpclFormScreen(
+              slug: state.pathParameters['slug']!,
+              uuid: state.pathParameters['uuid']!,
+            ),
           ),
           GoRoute(
             path: '/inventory',
