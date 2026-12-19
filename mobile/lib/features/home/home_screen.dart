@@ -5,7 +5,9 @@ import 'package:provider/provider.dart';
 import '../../data/auth/auth_service.dart';
 import '../../data/dashboard/dashboard_api.dart';
 import '../../data/dashboard/dashboard_models.dart';
+import '../../data/sync/sync_controller.dart';
 import '../../shared/widgets/async_view.dart';
+import '../../shared/widgets/sync_progress_dialog.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -51,14 +53,53 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  Future<void> _runSync() async {
+    final ctrl = context.read<SyncController>();
+    if (ctrl.syncing) return;
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const SyncProgressDialog(),
+    );
+    final result = await ctrl.sync();
+    if (!mounted) return;
+    Navigator.of(context, rootNavigator: true).pop();
+    final messenger = ScaffoldMessenger.of(context);
+    if (result != null) {
+      messenger.showSnackBar(SnackBar(
+        content: Text(
+          'Sincronizado · ${result.appliedServerChanges} cambios servidor · '
+          '${result.pushedChanges} enviados · ${result.conflicts} conflictos',
+        ),
+      ));
+    } else {
+      messenger.showSnackBar(SnackBar(
+        content: Text('No se pudo sincronizar: ${ctrl.lastError ?? "error"}'),
+        backgroundColor: Theme.of(context).colorScheme.error,
+      ));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthService>();
+    final sync = context.watch<SyncController>();
     final nombre = auth.user?.nombre ?? '';
     return Scaffold(
       appBar: AppBar(
         title: const Text('Inicio'),
         actions: [
+          IconButton(
+            tooltip: 'Sincronizar',
+            onPressed: sync.syncing ? null : _runSync,
+            icon: sync.syncing
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.sync),
+          ),
           IconButton(
             tooltip: 'Recargar',
             onPressed: _loading ? null : _load,

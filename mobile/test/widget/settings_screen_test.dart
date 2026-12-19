@@ -1,10 +1,20 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:residencia_mobile/core/http/api_client.dart';
 import 'package:residencia_mobile/data/auth/auth_api.dart';
 import 'package:residencia_mobile/data/auth/auth_repository.dart';
 import 'package:residencia_mobile/data/auth/auth_service.dart';
+import 'package:residencia_mobile/data/sync/sync_client.dart';
+import 'package:residencia_mobile/data/sync/sync_controller.dart';
+import 'package:residencia_mobile/data/sync/sync_service.dart';
+import 'package:residencia_mobile/data/sync/sync_state.dart';
 import 'package:residencia_mobile/features/settings/settings_screen.dart';
 
 class _FakeAuthRepository extends AuthRepository {
@@ -46,12 +56,37 @@ class _FakeAuthApi implements AuthApi {
   }
 }
 
-Widget _wrap(AuthService auth, AuthApi api) {
+SyncController _fakeSyncController(AuthService auth) {
+  final mock = MockClient((_) async => http.Response(
+        jsonEncode({
+          'ok': true,
+          'data': {
+            'serverTime': '2026-12-19T12:00:00Z',
+            'pro': {'serverSeq': 0, 'cambios': [], 'borrados': []},
+            'ppcl': {'serverSeq': 0, 'cambios': [], 'borrados': []},
+            'conflictos': [],
+          }
+        }),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      ));
+  final api = ApiClient(baseUrl: 'http://x', inner: mock);
+  final client = SyncClient(http: api);
+  final service = SyncService(
+    client: client,
+    store: NoOpLocalSyncStore(),
+    state: MemorySyncStateStorage(),
+  );
+  return SyncController(auth: auth, service: service);
+}
+
+Widget _wrap(AuthService auth, AuthApi api, SyncController sync) {
   return MaterialApp(
     home: MultiProvider(
       providers: [
         ChangeNotifierProvider<AuthService>.value(value: auth),
         Provider<AuthApi>.value(value: api),
+        ChangeNotifierProvider<SyncController>.value(value: sync),
       ],
       child: const SettingsScreen(),
     ),
@@ -59,25 +94,51 @@ Widget _wrap(AuthService auth, AuthApi api) {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
   testWidgets('muestra datos del usuario', (tester) async {
     final auth = _FakeAuthService();
     final api = _FakeAuthApi();
-    await tester.pumpWidget(_wrap(auth, api));
+    await tester.pumpWidget(_wrap(auth, api, _fakeSyncController(auth)));
     await tester.pumpAndSettle();
 
+    // Visibles arriba
     expect(find.text('Administrador'), findsWidgets);
     expect(find.text('@admin'), findsOneWidget);
     expect(find.text('Cambiar contraseña'), findsOneWidget);
     expect(find.text('Cerrar sesión'), findsOneWidget);
+
+    // "Servidor" y "Versión" están más abajo → scroll
+    final scrollable = find.byType(Scrollable).first;
+    await tester.scrollUntilVisible(
+      find.text('Versión'),
+      200,
+      scrollable: scrollable,
+    );
     expect(find.text('Servidor'), findsOneWidget);
     expect(find.text('Versión'), findsOneWidget);
+  });
+
+  testWidgets('muestra sección Sincronización', (tester) async {
+    final auth = _FakeAuthService();
+    final api = _FakeAuthApi();
+    await tester.pumpWidget(_wrap(auth, api, _fakeSyncController(auth)));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Sincronización'), findsOneWidget);
+    expect(find.text('Sincronizar ahora'), findsOneWidget);
+    expect(find.text('Nunca sincronizado'), findsOneWidget);
   });
 
   testWidgets('confirmar logout llama API + cierra sesión local',
       (tester) async {
     final auth = _FakeAuthService();
     final api = _FakeAuthApi();
-    await tester.pumpWidget(_wrap(auth, api));
+    await tester.pumpWidget(_wrap(auth, api, _fakeSyncController(auth)));
     await tester.pumpAndSettle();
 
     await tester.tap(find.widgetWithText(ListTile, 'Cerrar sesión'));
@@ -94,7 +155,7 @@ void main() {
   testWidgets('cancelar no cierra sesión', (tester) async {
     final auth = _FakeAuthService();
     final api = _FakeAuthApi();
-    await tester.pumpWidget(_wrap(auth, api));
+    await tester.pumpWidget(_wrap(auth, api, _fakeSyncController(auth)));
     await tester.pumpAndSettle();
 
     await tester.tap(find.widgetWithText(ListTile, 'Cerrar sesión'));
@@ -110,7 +171,7 @@ void main() {
       (tester) async {
     final auth = _FakeAuthService();
     final api = _FakeAuthApi()..shouldThrow = true;
-    await tester.pumpWidget(_wrap(auth, api));
+    await tester.pumpWidget(_wrap(auth, api, _fakeSyncController(auth)));
     await tester.pumpAndSettle();
 
     await tester.tap(find.widgetWithText(ListTile, 'Cerrar sesión'));

@@ -6,6 +6,8 @@ import '../../core/config/api_config.dart';
 import '../../data/auth/auth_api.dart';
 import '../../data/auth/auth_repository.dart';
 import '../../data/auth/auth_service.dart';
+import '../../data/sync/sync_controller.dart';
+import '../../shared/widgets/sync_progress_dialog.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -49,18 +51,112 @@ class _SettingsScreenState extends State<SettingsScreen> {
     try {
       await api.logout();
     } catch (_) {
-      // Best-effort: si la API falla, cerramos sesión local igualmente.
+      // best-effort
     }
     await auth.logout();
-    // En producción el router ya habrá redirigido a /login (desmontado);
-    // en tests no hay router, así que apagamos el spinner para que
-    // pumpAndSettle pueda asentarse.
     if (mounted) setState(() => _loggingOut = false);
+  }
+
+  Future<void> _editServerUrl() async {
+    final ctrl = TextEditingController(text: ApiConfig.baseUrl);
+    final result = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Servidor'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'URL base de la API. Ejemplo: http://192.168.1.100:9888',
+              style: TextStyle(fontSize: 12),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: ctrl,
+              keyboardType: TextInputType.url,
+              decoration: const InputDecoration(
+                labelText: 'URL',
+                hintText: 'http://localhost:9888',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancelar'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, '__reset__'),
+            child: const Text('Restablecer'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
+            child: const Text('Guardar'),
+          ),
+        ],
+      ),
+    );
+    if (result == null || !mounted) return;
+    if (result == '__reset__') {
+      await ApiConfig.setOverride(null);
+    } else if (result.isNotEmpty) {
+      await ApiConfig.setOverride(result);
+    } else {
+      await ApiConfig.setOverride(null);
+    }
+    if (!mounted) return;
+    setState(() {});
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Servidor actualizado')),
+    );
+  }
+
+  Future<void> _runSync() async {
+    final ctrl = context.read<SyncController>();
+    if (ctrl.syncing) return;
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const SyncProgressDialog(),
+    );
+    final result = await ctrl.sync();
+    if (!mounted) return;
+    Navigator.of(context, rootNavigator: true).pop();
+    final messenger = ScaffoldMessenger.of(context);
+    if (result != null) {
+      messenger.showSnackBar(SnackBar(
+        content: Text(
+          'Sincronizado · ${result.appliedServerChanges} cambios servidor · '
+          '${result.pushedChanges} enviados · ${result.conflicts} conflictos',
+        ),
+      ));
+    } else {
+      messenger.showSnackBar(SnackBar(
+        content: Text('No se pudo sincronizar: ${ctrl.lastError ?? "error"}'),
+        backgroundColor: Theme.of(context).colorScheme.error,
+      ));
+    }
+  }
+
+  String _lastSyncLabel(SyncController sync) {
+    final t = sync.lastSyncAt;
+    if (t == null) return 'Nunca sincronizado';
+    final l = t.toLocal();
+    return 'Última: '
+        '${l.day.toString().padLeft(2, '0')}/'
+        '${l.month.toString().padLeft(2, '0')}/'
+        '${l.year} '
+        '${l.hour.toString().padLeft(2, '0')}:'
+        '${l.minute.toString().padLeft(2, '0')}';
   }
 
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthService>();
+    final sync = context.watch<SyncController>();
     final user = auth.user;
     final theme = Theme.of(context);
 
@@ -111,7 +207,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
           const SizedBox(height: 24),
-          const _SectionHeader(title: 'Aplicación'),
+          const _SectionHeader(title: 'Sincronización'),
           Card(
             margin: EdgeInsets.zero,
             child: Column(
@@ -120,14 +216,34 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   leading: const Icon(Icons.dns_outlined),
                   title: const Text('Servidor'),
                   subtitle: Text(ApiConfig.baseUrl),
+                  trailing: const Icon(Icons.edit_outlined),
+                  onTap: _editServerUrl,
                 ),
                 const Divider(height: 1),
-                const ListTile(
-                  leading: Icon(Icons.info_outline),
-                  title: Text('Versión'),
-                  subtitle: Text('1.0.0'),
+                ListTile(
+                  leading: const Icon(Icons.sync),
+                  title: const Text('Sincronizar ahora'),
+                  subtitle: Text(_lastSyncLabel(sync)),
+                  trailing: sync.syncing
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : null,
+                  onTap: sync.syncing ? null : _runSync,
                 ),
               ],
+            ),
+          ),
+          const SizedBox(height: 24),
+          const _SectionHeader(title: 'Aplicación'),
+          const Card(
+            margin: EdgeInsets.zero,
+            child: ListTile(
+              leading: Icon(Icons.info_outline),
+              title: Text('Versión'),
+              subtitle: Text('1.0.0'),
             ),
           ),
         ],
@@ -143,9 +259,8 @@ class _UserCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final initial = user.usuario.isNotEmpty
-        ? user.usuario[0].toUpperCase()
-        : '?';
+    final initial =
+        user.usuario.isNotEmpty ? user.usuario[0].toUpperCase() : '?';
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -170,9 +285,8 @@ class _UserCard extends StatelessWidget {
                 children: [
                   Text(
                     user.nombre,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
+                    style: theme.textTheme.titleMedium
+                        ?.copyWith(fontWeight: FontWeight.w600),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),

@@ -1,11 +1,21 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:residencia_mobile/core/http/api_client.dart';
 import 'package:residencia_mobile/data/auth/auth_repository.dart';
 import 'package:residencia_mobile/data/auth/auth_service.dart';
 import 'package:residencia_mobile/data/dashboard/dashboard_api.dart';
 import 'package:residencia_mobile/data/dashboard/dashboard_models.dart';
+import 'package:residencia_mobile/data/sync/sync_client.dart';
+import 'package:residencia_mobile/data/sync/sync_controller.dart';
+import 'package:residencia_mobile/data/sync/sync_service.dart';
+import 'package:residencia_mobile/data/sync/sync_state.dart';
 import 'package:residencia_mobile/features/home/home_screen.dart';
 
 class _FakeAuthRepository extends AuthRepository {
@@ -38,6 +48,30 @@ class _FakeDashboardApi implements DashboardApi {
     if (throwError) throw Exception('fallo simulado');
     return _data!;
   }
+}
+
+SyncController _fakeSyncController(AuthService auth) {
+  final mock = MockClient((_) async => http.Response(
+        jsonEncode({
+          'ok': true,
+          'data': {
+            'serverTime': '2026-12-19T12:00:00Z',
+            'pro': {'serverSeq': 0, 'cambios': [], 'borrados': []},
+            'ppcl': {'serverSeq': 0, 'cambios': [], 'borrados': []},
+            'conflictos': [],
+          }
+        }),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      ));
+  final api = ApiClient(baseUrl: 'http://x', inner: mock);
+  final client = SyncClient(http: api);
+  final service = SyncService(
+    client: client,
+    store: NoOpLocalSyncStore(),
+    state: MemorySyncStateStorage(),
+  );
+  return SyncController(auth: auth, service: service);
 }
 
 DashboardData _sampleData() => const DashboardData(
@@ -92,24 +126,30 @@ Widget _wrap(DashboardApi api, AuthService auth) {
     providers: [
       ChangeNotifierProvider<AuthService>.value(value: auth),
       Provider<DashboardApi>.value(value: api),
+      ChangeNotifierProvider<SyncController>.value(
+          value: _fakeSyncController(auth)),
     ],
     child: const MaterialApp(home: HomeScreen()),
   );
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
   testWidgets('muestra el dashboard cuando la API responde', (tester) async {
     final auth = _FakeAuthService();
     final api = _FakeDashboardApi(_sampleData());
     await tester.pumpWidget(_wrap(api, auth));
     await tester.pumpAndSettle();
 
-    // Cabecera y sección de mantenimientos (visibles sin scroll)
     expect(find.text('Hola, Admin'), findsOneWidget);
     expect(find.text('Mantenimientos'), findsOneWidget);
     expect(find.text('Cambiar filtro'), findsOneWidget);
 
-    // Scroll progresivo hasta la sección PPCL (ListView lazy)
     final scrollable = find.byType(Scrollable).first;
 
     await tester.scrollUntilVisible(
@@ -119,7 +159,6 @@ void main() {
     );
     expect(find.text('PPCL · 2026-12'), findsOneWidget);
 
-    // Scroll hasta arriba para verificar inventario ya renderizado
     await tester.scrollUntilVisible(
       find.text('Inventario'),
       -300,
@@ -137,5 +176,15 @@ void main() {
 
     expect(find.text('No se pudo cargar'), findsOneWidget);
     expect(find.text('Reintentar'), findsOneWidget);
+  });
+
+  testWidgets('AppBar muestra icono Sincronizar', (tester) async {
+    final auth = _FakeAuthService();
+    final api = _FakeDashboardApi(_sampleData());
+    await tester.pumpWidget(_wrap(api, auth));
+    await tester.pumpAndSettle();
+
+    expect(find.byIcon(Icons.sync), findsOneWidget);
+    expect(find.byIcon(Icons.refresh), findsOneWidget);
   });
 }

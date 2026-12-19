@@ -12,6 +12,10 @@ import '../data/maintenance/maintenance_api.dart';
 import '../data/notas/nota_api.dart';
 import '../data/ppcl/ppcl_api.dart';
 import '../data/recordatorios/recordatorio_api.dart';
+import '../data/sync/sync_client.dart';
+import '../data/sync/sync_controller.dart';
+import '../data/sync/sync_service.dart';
+import '../data/sync/sync_state.dart';
 import '../data/ubicaciones/ubicacion_api.dart';
 import 'router.dart';
 
@@ -27,9 +31,26 @@ class ResidenciaApp extends StatefulWidget {
 class _ResidenciaAppState extends State<ResidenciaApp> {
   late final GoRouter _router = createRouter(widget.authService);
   late final ApiClient _api = ApiClient(auth: widget.authService);
+  late final SyncService _syncService = SyncService(
+    client: SyncClient(http: _api),
+    store: NoOpLocalSyncStore(),
+    state: MemorySyncStateStorage(),
+  );
+  late final SyncController _syncController = SyncController(
+    auth: widget.authService,
+    service: _syncService,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    // fire and forget: carga lastSyncAt desde prefs
+    _syncController.loadLastSyncAt();
+  }
 
   @override
   void dispose() {
+    _syncController.dispose();
     _api.close();
     super.dispose();
   }
@@ -48,6 +69,8 @@ class _ResidenciaAppState extends State<ResidenciaApp> {
         Provider<RecordatorioApi>(create: (_) => RecordatorioApi(_api)),
         Provider<NotaApi>(create: (_) => NotaApi(_api)),
         Provider<PpclApi>(create: (_) => PpclApi(_api)),
+        ChangeNotifierProvider<SyncController>.value(
+            value: _syncController),
       ],
       child: MaterialApp.router(
         title: 'Residencia VDN',

@@ -19,11 +19,13 @@ import 'api_exception.dart';
 class ApiClient {
   final http.Client _inner;
   final AuthService? auth;
-  final String baseUrl;
+  final String? _baseUrlOverride;
+
+  String get baseUrl => _baseUrlOverride ?? ApiConfig.baseUrl;
 
   ApiClient({http.Client? inner, this.auth, String? baseUrl})
-      : _inner = inner ?? http.Client(),
-        baseUrl = baseUrl ?? ApiConfig.baseUrl;
+    : _inner = inner ?? http.Client(),
+      _baseUrlOverride = baseUrl;
 
   void close() => _inner.close();
 
@@ -106,12 +108,7 @@ class ApiClient {
     T Function(Object? data)? parse,
     Duration? timeout,
   }) async {
-    final json = await post(
-      path,
-      token: token,
-      body: body,
-      timeout: timeout,
-    );
+    final json = await post(path, token: token, body: body, timeout: timeout);
     return _unwrap<T>(json, parse);
   }
 
@@ -122,12 +119,7 @@ class ApiClient {
     T Function(Object? data)? parse,
     Duration? timeout,
   }) async {
-    final json = await put(
-      path,
-      token: token,
-      body: body,
-      timeout: timeout,
-    );
+    final json = await put(path, token: token, body: body, timeout: timeout);
     return _unwrap<T>(json, parse);
   }
 
@@ -169,10 +161,7 @@ class ApiClient {
       }
       return resp;
     } on TimeoutException {
-      throw ApiException(
-        code: 'timeout',
-        message: 'Tiempo de espera agotado',
-      );
+      throw ApiException(code: 'timeout', message: 'Tiempo de espera agotado');
     } on http.ClientException catch (e) {
       throw ApiException(code: 'network', message: e.message);
     }
