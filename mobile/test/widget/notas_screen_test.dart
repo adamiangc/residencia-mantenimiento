@@ -10,9 +10,11 @@ import 'package:residencia_mobile/features/notas/notas_screen.dart';
 class _FakeNotaApi implements NotaApi {
   Future<PagedResult<NotaDto>> Function(
       int page, bool? completada, String? prioridad)? handler;
+  Future<NotaDto> Function(String uuid, bool completada)? onCompletar;
 
   final List<bool?> completadaCalls = [];
   final List<String?> prioridadCalls = [];
+  int completarCalls = 0;
 
   @override
   Future<PagedResult<NotaDto>> list({
@@ -56,8 +58,11 @@ class _FakeNotaApi implements NotaApi {
       throw UnimplementedError();
 
   @override
-  Future<NotaDto> completar(String uuid, bool completada) =>
-      throw UnimplementedError();
+  Future<NotaDto> completar(String uuid, bool completada) async {
+    completarCalls++;
+    if (onCompletar != null) return onCompletar!(uuid, completada);
+    return _dto(uuid, completada: completada);
+  }
 }
 
 NotaDto _dto(String uuid,
@@ -155,6 +160,39 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('ALTA'), findsOneWidget);
+  });
+
+  testWidgets('muestra FAB para nueva nota', (tester) async {
+    final api = _FakeNotaApi();
+    api.handler = (_, _, _) async =>
+        const PagedResult(items: [], page: 1, pageSize: 20, total: 0);
+
+    await tester.pumpWidget(_wrap(api));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(FloatingActionButton), findsOneWidget);
+  });
+
+  testWidgets('checkbox de completar llama a la API y actualiza la card',
+      (tester) async {
+    final api = _FakeNotaApi();
+    api.handler = (_, _, _) async => PagedResult(
+          items: [_dto('a', completada: false)],
+          page: 1,
+          pageSize: 20,
+          total: 1,
+        );
+
+    await tester.pumpWidget(_wrap(api));
+    await tester.pumpAndSettle();
+
+    expect(find.byIcon(Icons.radio_button_unchecked), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.radio_button_unchecked));
+    await tester.pumpAndSettle();
+
+    expect(api.completarCalls, 1);
+    expect(find.byIcon(Icons.check_circle), findsOneWidget);
   });
 
   testWidgets('estado vacío si no hay datos', (tester) async {

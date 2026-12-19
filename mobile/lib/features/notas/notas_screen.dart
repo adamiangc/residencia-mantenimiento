@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -103,6 +104,35 @@ class _NotasScreenState extends State<NotasScreen> {
     _loadFirst();
   }
 
+  Future<void> _openCreate() async {
+    await context.push('/notas/new');
+    if (mounted) _loadFirst();
+  }
+
+  Future<void> _openEdit(NotaDto item) async {
+    await context.push('/notas/${item.uuid}/edit');
+    if (mounted) _loadFirst();
+  }
+
+  Future<void> _toggleCompletada(NotaDto item) async {
+    try {
+      final api = context.read<NotaApi>();
+      final updated = await api.completar(item.uuid, !item.completada);
+      if (!mounted) return;
+      setState(() {
+        final idx = _items.indexWhere((n) => n.uuid == item.uuid);
+        if (idx != -1) {
+          _items[idx] = updated;
+        }
+      });
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('No se pudo actualizar: $e')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -115,6 +145,11 @@ class _NotasScreenState extends State<NotasScreen> {
             icon: const Icon(Icons.refresh),
           ),
         ],
+      ),
+      floatingActionButton: FloatingActionButton(
+        tooltip: 'Nueva nota',
+        onPressed: _openCreate,
+        child: const Icon(Icons.add),
       ),
       body: Column(
         children: [
@@ -156,7 +191,12 @@ class _NotasScreenState extends State<NotasScreen> {
           if (i == _items.length) {
             return _buildFooter();
           }
-          return _NotaCard(item: _items[i]);
+          final item = _items[i];
+          return _NotaCard(
+            item: item,
+            onTap: () => _openEdit(item),
+            onToggleCompletada: () => _toggleCompletada(item),
+          );
         },
       ),
     );
@@ -234,7 +274,14 @@ class _FiltroBar<T> extends StatelessWidget {
 
 class _NotaCard extends StatelessWidget {
   final NotaDto item;
-  const _NotaCard({required this.item});
+  final VoidCallback? onTap;
+  final VoidCallback? onToggleCompletada;
+
+  const _NotaCard({
+    required this.item,
+    this.onTap,
+    this.onToggleCompletada,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -247,97 +294,108 @@ class _NotaCard extends StatelessWidget {
 
     return Card(
       margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(
-                  item.completada
-                      ? Icons.check_circle
-                      : Icons.radio_button_unchecked,
-                  color: item.completada
-                      ? theme.colorScheme.secondary
-                      : theme.colorScheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    item.titulo,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      decoration: item.completada
-                          ? TextDecoration.lineThrough
-                          : null,
-                      color: item.completada
-                          ? theme.colorScheme.onSurfaceVariant
-                          : null,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  InkResponse(
+                    onTap: onToggleCompletada,
+                    radius: 24,
+                    child: Padding(
+                      padding: const EdgeInsets.all(2),
+                      child: Icon(
+                        item.completada
+                            ? Icons.check_circle
+                            : Icons.radio_button_unchecked,
+                        color: item.completada
+                            ? theme.colorScheme.secondary
+                            : theme.colorScheme.onSurfaceVariant,
+                      ),
                     ),
-                    maxLines: 2,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      item.titulo,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        decoration: item.completada
+                            ? TextDecoration.lineThrough
+                            : null,
+                        color: item.completada
+                            ? theme.colorScheme.onSurfaceVariant
+                            : null,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: prioColor.withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                          color: prioColor.withValues(alpha: 0.4)),
+                    ),
+                    child: Text(
+                      item.prioridad.toUpperCase(),
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: prioColor,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              if (item.descripcion != null &&
+                  item.descripcion!.trim().isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Padding(
+                  padding: const EdgeInsets.only(left: 32),
+                  child: Text(
+                    item.descripcion!,
+                    style: theme.textTheme.bodyMedium,
+                    maxLines: 3,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                const SizedBox(width: 8),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: prioColor.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                        color: prioColor.withValues(alpha: 0.4)),
-                  ),
-                  child: Text(
-                    item.prioridad.toUpperCase(),
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: prioColor,
-                      fontWeight: FontWeight.w600,
-                    ),
+              ],
+              if (fechaHora.isNotEmpty ||
+                  item.pausadoHasta != null) ...[
+                const SizedBox(height: 8),
+                Padding(
+                  padding: const EdgeInsets.only(left: 32),
+                  child: Wrap(
+                    spacing: 12,
+                    runSpacing: 4,
+                    children: [
+                      if (fechaHora.isNotEmpty)
+                        _MetaChip(
+                          icon: Icons.event_outlined,
+                          text: fechaHora,
+                        ),
+                      if (item.pausadoHasta != null &&
+                          item.pausadoHasta!.isNotEmpty)
+                        _MetaChip(
+                          icon: Icons.pause_circle_outline,
+                          text: 'Pausado hasta ${item.pausadoHasta!}',
+                        ),
+                    ],
                   ),
                 ),
               ],
-            ),
-            if (item.descripcion != null &&
-                item.descripcion!.trim().isNotEmpty) ...[
-              const SizedBox(height: 6),
-              Padding(
-                padding: const EdgeInsets.only(left: 32),
-                child: Text(
-                  item.descripcion!,
-                  style: theme.textTheme.bodyMedium,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
             ],
-            if (fechaHora.isNotEmpty ||
-                item.pausadoHasta != null) ...[
-              const SizedBox(height: 8),
-              Padding(
-                padding: const EdgeInsets.only(left: 32),
-                child: Wrap(
-                  spacing: 12,
-                  runSpacing: 4,
-                  children: [
-                    if (fechaHora.isNotEmpty)
-                      _MetaChip(
-                        icon: Icons.event_outlined,
-                        text: fechaHora,
-                      ),
-                    if (item.pausadoHasta != null &&
-                        item.pausadoHasta!.isNotEmpty)
-                      _MetaChip(
-                        icon: Icons.pause_circle_outline,
-                        text: 'Pausado hasta ${item.pausadoHasta!}',
-                      ),
-                  ],
-                ),
-              ),
-            ],
-          ],
+          ),
         ),
       ),
     );

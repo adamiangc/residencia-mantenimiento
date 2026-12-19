@@ -8,6 +8,7 @@ import '../features/inventory/inventory_screen.dart';
 import '../features/maintenance/maintenance_detail_screen.dart';
 import '../features/maintenance/maintenance_form_screen.dart';
 import '../features/maintenance/maintenance_list_screen.dart';
+import '../features/notas/nota_form_screen.dart';
 import '../features/notas/notas_screen.dart';
 import '../features/ppcl/ppcl_screen.dart';
 import '../features/recordatorios/recordatorios_screen.dart';
@@ -85,6 +86,17 @@ GoRouter createRouter(AuthService auth) {
             path: '/notas',
             name: 'notas',
             builder: (_, _) => const NotasScreen(),
+          ),
+          GoRoute(
+            path: '/notas/new',
+            name: 'notas-new',
+            builder: (_, _) => const NotaFormScreen(),
+          ),
+          GoRoute(
+            path: '/notas/:uuid/edit',
+            name: 'notas-edit',
+            builder: (_, state) =>
+                NotaFormScreen(uuid: state.pathParameters['uuid']!),
           ),
           GoRoute(
             path: '/ppcl',
