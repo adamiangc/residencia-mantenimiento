@@ -1,0 +1,146 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import 'package:residencia_mobile/data/maintenance/maintenance_models.dart';
+import 'package:residencia_mobile/data/ppcl/ppcl_api.dart';
+import 'package:residencia_mobile/data/ppcl/ppcl_models.dart';
+import 'package:residencia_mobile/features/ppcl/ppcl_screen.dart';
+
+class _FakePpclApi implements PpclApi {
+  Future<PagedResult<PpclRecordDto>> Function(
+          String slug, String? mes, int page)?
+      handler;
+
+  final List<String> slugCalls = [];
+  final List<String?> mesCalls = [];
+
+  @override
+  Future<PagedResult<PpclRecordDto>> listByTabla(
+    String slug, {
+    String? mes,
+    int page = 1,
+    int pageSize = 20,
+  }) {
+    slugCalls.add(slug);
+    mesCalls.add(mes);
+    return handler!(slug, mes, page);
+  }
+
+  @override
+  Future<PpclMesAgregado> getMes(String mes) => throw UnimplementedError();
+
+  @override
+  Future<PpclRecordDto> getByUuid(String slug, String uuid) =>
+      throw UnimplementedError();
+}
+
+PpclRecordDto _rec(String uuid, {String? fecha}) => PpclRecordDto(
+      uuid: uuid,
+      datos: {
+        'Fecha': fecha ?? '2026-12-20',
+        'Cloro': 0.7,
+        'PH': 7.2,
+        'Estado': 'OK',
+      },
+      fechaCreacion: '2026-12-01T00:00:00Z',
+      fechaModificacion: '2026-12-01T00:00:00Z',
+    );
+
+Widget _wrap(PpclApi api) {
+  return Provider<PpclApi>.value(
+    value: api,
+    child: const MaterialApp(home: PpclScreen()),
+  );
+}
+
+String _currentMes() {
+  final now = DateTime.now();
+  return '${now.year.toString().padLeft(4, '0')}-'
+      '${now.month.toString().padLeft(2, '0')}';
+}
+
+void main() {
+  testWidgets('muestra las 9 tabs y el mes actual', (tester) async {
+    final api = _FakePpclApi();
+    api.handler = (_, _, _) async =>
+        const PagedResult(items: [], page: 1, pageSize: 20, total: 0);
+
+    await tester.pumpWidget(_wrap(api));
+    await tester.pumpAndSettle();
+
+    for (final t in ppclTablas) {
+      expect(find.text(t.label), findsWidgets);
+    }
+    expect(find.byIcon(Icons.chevron_left), findsOneWidget);
+    expect(find.byIcon(Icons.chevron_right), findsOneWidget);
+    expect(find.byIcon(Icons.today), findsOneWidget);
+  });
+
+  testWidgets('carga la primera tabla con el mes actual', (tester) async {
+    final api = _FakePpclApi();
+    api.handler = (_, _, _) async =>
+        const PagedResult(items: [], page: 1, pageSize: 20, total: 0);
+
+    await tester.pumpWidget(_wrap(api));
+    await tester.pumpAndSettle();
+
+    expect(api.slugCalls, contains('puntos-terminales'));
+    expect(api.mesCalls, contains(_currentMes()));
+  });
+
+  testWidgets('muestra registros del tab activo', (tester) async {
+    final api = _FakePpclApi();
+    api.handler = (_, _, _) async => PagedResult(
+          items: [_rec('a', fecha: '2026-12-20')],
+          page: 1,
+          pageSize: 20,
+          total: 1,
+        );
+
+    await tester.pumpWidget(_wrap(api));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('2026-12-20'), findsWidgets);
+    expect(find.textContaining('Cloro: 0.7'), findsWidgets);
+    expect(find.text('Mostrando 1 de 1'), findsOneWidget);
+  });
+
+  testWidgets('cambiar de mes recarga con el nuevo mes', (tester) async {
+    final api = _FakePpclApi();
+    api.handler = (_, _, _) async =>
+        const PagedResult(items: [], page: 1, pageSize: 20, total: 0);
+
+    await tester.pumpWidget(_wrap(api));
+    await tester.pumpAndSettle();
+    final mesInicial = api.mesCalls.first;
+
+    await tester.tap(find.byIcon(Icons.chevron_left));
+    await tester.pumpAndSettle();
+
+    expect(api.mesCalls.length, greaterThan(1));
+    expect(api.mesCalls.last, isNot(mesInicial));
+  });
+
+  testWidgets('estado vacío si no hay registros', (tester) async {
+    final api = _FakePpclApi();
+    api.handler = (_, _, _) async =>
+        const PagedResult(items: [], page: 1, pageSize: 20, total: 0);
+
+    await tester.pumpWidget(_wrap(api));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Sin registros este mes'), findsOneWidget);
+  });
+
+  testWidgets('estado de error si la API falla', (tester) async {
+    final api = _FakePpclApi();
+    api.handler = (_, _, _) async => throw Exception('boom');
+
+    await tester.pumpWidget(_wrap(api));
+    await tester.pumpAndSettle();
+
+    expect(find.text('No se pudo cargar'), findsOneWidget);
+    expect(find.text('Reintentar'), findsOneWidget);
+  });
+}
