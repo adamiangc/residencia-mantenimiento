@@ -96,14 +96,16 @@ class _DashboardContent extends StatelessWidget {
       children: [
         Text(
           nombre.isEmpty ? 'Hola' : 'Hola, $nombre',
-          style: theme.textTheme.headlineSmall
-              ?.copyWith(fontWeight: FontWeight.w600),
+          style: theme.textTheme.headlineSmall?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
         ),
         const SizedBox(height: 4),
         Text(
           _fechaBonita(DateTime.now()),
-          style: theme.textTheme.bodySmall
-              ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
         ),
         const SizedBox(height: 20),
 
@@ -150,8 +152,7 @@ class _DashboardContent extends StatelessWidget {
                     color: theme.colorScheme.error,
                   ),
                 ),
-              if (m.urgentes > 0 && m.vencidos > 0)
-                const SizedBox(width: 8),
+              if (m.urgentes > 0 && m.vencidos > 0) const SizedBox(width: 8),
               if (m.vencidos > 0)
                 Expanded(
                   child: _AlertChip(
@@ -222,7 +223,8 @@ class _DashboardContent extends StatelessWidget {
                     ),
                     title: Text(inv.alertas[i].descripcion),
                     subtitle: Text(
-                        '${inv.alertas[i].codigo} · ${inv.alertas[i].tipo}'),
+                      '${inv.alertas[i].codigo} · ${inv.alertas[i].tipo}',
+                    ),
                     trailing: Text(
                       '${inv.alertas[i].stock}/${inv.alertas[i].minimo}',
                       style: theme.textTheme.titleSmall?.copyWith(
@@ -261,8 +263,10 @@ class _DashboardContent extends StatelessWidget {
                           ),
                         ),
                       ),
-                      Icon(Icons.chevron_right,
-                          color: theme.colorScheme.primary),
+                      Icon(
+                        Icons.chevron_right,
+                        color: theme.colorScheme.primary,
+                      ),
                     ],
                   ),
                 ),
@@ -295,6 +299,14 @@ class _DashboardContent extends StatelessWidget {
         ),
 
         const SizedBox(height: 20),
+        _QuickAccessTile(
+          icon: Icons.sticky_note_2_outlined,
+          title: 'Notas de turno',
+          subtitle: 'Ver, crear y completar notas',
+          onTap: () => context.push('/notas'),
+        ),
+
+        const SizedBox(height: 20),
         _SectionHeader(title: 'PPCL · ${ppcl.mes}'),
         Card(
           margin: EdgeInsets.zero,
@@ -305,8 +317,9 @@ class _DashboardContent extends StatelessWidget {
                 title: const Text('Registros del mes'),
                 trailing: Text(
                   '${ppcl.totalRegistros}',
-                  style: theme.textTheme.titleMedium
-                      ?.copyWith(fontWeight: FontWeight.w600),
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
               if (ppcl.porTabla.isNotEmpty) ...[
@@ -339,8 +352,9 @@ class _DashboardContent extends StatelessWidget {
         Center(
           child: Text(
             'Actualizado: ${_horaBonita(data.generadoUtc)}',
-            style: theme.textTheme.bodySmall
-                ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
         ),
         const SizedBox(height: 16),
@@ -350,8 +364,18 @@ class _DashboardContent extends StatelessWidget {
 
   static String _fechaBonita(DateTime d) {
     const meses = [
-      'ene', 'feb', 'mar', 'abr', 'may', 'jun',
-      'jul', 'ago', 'sep', 'oct', 'nov', 'dic',
+      'ene',
+      'feb',
+      'mar',
+      'abr',
+      'may',
+      'jun',
+      'jul',
+      'ago',
+      'sep',
+      'oct',
+      'nov',
+      'dic',
     ];
     return '${d.day} ${meses[d.month - 1]} ${d.year}';
   }
@@ -386,7 +410,11 @@ class _MantenimientoTile extends StatelessWidget {
         item.urgente ? Icons.priority_high : Icons.build_outlined,
         color: item.urgente ? theme.colorScheme.error : null,
       ),
-      title: Text(item.descripcion, maxLines: 1, overflow: TextOverflow.ellipsis),
+      title: Text(
+        item.descripcion,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
       subtitle: Text(
         [
           if (item.ubicacionNombre != null) item.ubicacionNombre!,
@@ -435,14 +463,17 @@ class _MetricCard extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               '$value',
-              style: theme.textTheme.headlineSmall
-                  ?.copyWith(fontWeight: FontWeight.w700, color: color),
+              style: theme.textTheme.headlineSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+                color: color,
+              ),
             ),
             const SizedBox(height: 2),
             Text(
               label,
-              style: theme.textTheme.bodySmall
-                  ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),
@@ -457,7 +488,11 @@ class _AlertChip extends StatelessWidget {
   final IconData icon;
   final String text;
   final Color color;
-  const _AlertChip({required this.icon, required this.text, required this.color});
+  const _AlertChip({
+    required this.icon,
+    required this.text,
+    required this.color,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -529,6 +564,35 @@ class _SectionHeader extends StatelessWidget {
   }
 }
 
+class _QuickAccessTile extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  const _QuickAccessTile({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: ListTile(
+        leading: Icon(icon, color: Theme.of(context).colorScheme.primary),
+        title: Text(title),
+        subtitle: Text(subtitle),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: onTap,
+      ),
+    );
+  }
+}
+
 class _EmptyTile extends StatelessWidget {
   final String text;
   const _EmptyTile({required this.text});
@@ -542,13 +606,16 @@ class _EmptyTile extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         child: Row(
           children: [
-            Icon(Icons.inbox_outlined,
-                color: theme.colorScheme.onSurfaceVariant),
+            Icon(
+              Icons.inbox_outlined,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
             const SizedBox(width: 12),
             Text(
               text,
-              style: theme.textTheme.bodyMedium
-                  ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
           ],
         ),

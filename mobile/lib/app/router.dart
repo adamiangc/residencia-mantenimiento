@@ -8,6 +8,7 @@ import '../features/inventory/inventory_screen.dart';
 import '../features/maintenance/maintenance_detail_screen.dart';
 import '../features/maintenance/maintenance_form_screen.dart';
 import '../features/maintenance/maintenance_list_screen.dart';
+import '../features/notas/notas_screen.dart';
 import '../features/ppcl/ppcl_screen.dart';
 import '../features/recordatorios/recordatorios_screen.dart';
 import '../features/settings/settings_screen.dart';
@@ -79,6 +80,11 @@ GoRouter createRouter(AuthService auth) {
             path: '/recordatorios',
             name: 'recordatorios',
             builder: (_, _) => const RecordatoriosScreen(),
+          ),
+          GoRoute(
+            path: '/notas',
+            name: 'notas',
+            builder: (_, _) => const NotasScreen(),
           ),
           GoRoute(
             path: '/ppcl',
