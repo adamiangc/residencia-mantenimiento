@@ -12,6 +12,8 @@ class _FakePpclApi implements PpclApi {
           String slug, String? mes, int page)?
       handler;
 
+  Future<PpclMesAgregado> Function(String mes)? onGetMes;
+
   final List<String> slugCalls = [];
   final List<String?> mesCalls = [];
 
@@ -28,7 +30,10 @@ class _FakePpclApi implements PpclApi {
   }
 
   @override
-  Future<PpclMesAgregado> getMes(String mes) => throw UnimplementedError();
+  Future<PpclMesAgregado> getMes(String mes) async {
+    if (onGetMes != null) return onGetMes!(mes);
+    throw UnimplementedError();
+  }
 
   @override
   Future<PpclRecordDto> getByUuid(String slug, String uuid) =>
@@ -152,5 +157,26 @@ void main() {
 
     expect(find.text('No se pudo cargar'), findsOneWidget);
     expect(find.text('Reintentar'), findsOneWidget);
+  });
+
+  testWidgets('exportar mes muestra dialog con formato @@', (tester) async {
+    final api = _FakePpclApi();
+    api.handler = (_, _, _) async =>
+        const PagedResult(items: [], page: 1, pageSize: 20, total: 0);
+    api.onGetMes =
+        (mes) async => PpclMesAgregado(mes: mes, porTabla: const {});
+
+    await tester.pumpWidget(_wrap(api));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.file_download_outlined));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Exportar PPCL'), findsOneWidget);
+    final st = tester.widget<SelectableText>(find.byType(SelectableText));
+    expect(st.data, contains('@@JSON_START@@'));
+    expect(st.data, contains('@@SCHEMA_VERSION:1.0@@'));
+    expect(st.data, contains('@@SHA256:'));
+    expect(st.data, contains('@@JSON_END@@'));
   });
 }

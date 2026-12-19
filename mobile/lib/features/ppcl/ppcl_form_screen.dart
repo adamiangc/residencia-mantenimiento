@@ -1,13 +1,16 @@
+import 'dart:async';
+
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/ppcl/ppcl_api.dart';
 import '../../data/ppcl/ppcl_models.dart';
+import '../../data/ppcl/ppcl_semaforo.dart';
 
 class PpclFormScreen extends StatefulWidget {
   final String slug;
-  final String? uuid; // null = crear
+  final String? uuid;
   const PpclFormScreen({super.key, required this.slug, this.uuid});
 
   @override
@@ -15,6 +18,10 @@ class PpclFormScreen extends StatefulWidget {
 }
 
 class _PpclFormScreenState extends State<PpclFormScreen> {
+  /// Debounce del autoguardado. Solo se programa cuando hay cambios
+  /// y solo se ejecuta si el formulario es válido.
+  static const _autoSaveDelay = Duration(seconds: 8);
+
   final _formKey = GlobalKey<FormState>();
   late final List<PpclFieldSpec> _fields;
   final Map<String, TextEditingController> _controllers = {};
@@ -23,6 +30,10 @@ class _PpclFormScreenState extends State<PpclFormScreen> {
   Object? _error;
   bool _loading = false;
   bool _submitting = false;
+  bool _saving = false;
+  bool _dirty = false;
+  DateTime? _lastSavedAt;
+  Timer? _autoSaveTimer;
   String? _submitError;
 
   bool get _isEdit => widget.uuid != null;
@@ -39,6 +50,7 @@ class _PpclFormScreenState extends State<PpclFormScreen> {
 
   @override
   void dispose() {
+    _autoSaveTimer?.cancel();
     for (final c in _controllers.values) {
       c.dispose();
     }
@@ -64,6 +76,7 @@ class _PpclFormScreenState extends State<PpclFormScreen> {
       setState(() {
         _existing = r;
         _loading = false;
+        _dirty = false;
       });
     } catch (e) {
       if (!mounted) return;
@@ -71,6 +84,61 @@ class _PpclFormScreenState extends State<PpclFormScreen> {
         _error = e;
         _loading = false;
       });
+    }
+  }
+
+  /// Se llama en cada cambio de campo:
+  /// - fuerza rebuild para refrescar semáforos
+  /// - si estamos editando, marca dirty y reprograma el autoguardado
+  void _onFieldChanged() {
+    setState(() {});
+    if (!_isEdit) return;
+    _dirty = true;
+    _autoSaveTimer?.cancel();
+    _autoSaveTimer = Timer(_autoSaveDelay, () {
+      if (mounted && _dirty && !_submitting && _canAutoSave()) {
+        _autoSave();
+      }
+    });
+  }
+
+  /// Validación silenciosa (no muestra errores). Solo se usa para decidir
+  /// si merece la pena autoguardar.
+  bool _canAutoSave() {
+    for (final f in _fields) {
+      final v = _controllers[f.key]!.text.trim();
+      if (f.required && v.isEmpty) return false;
+      if (v.isNotEmpty &&
+          f.type == PpclFieldType.number &&
+          num.tryParse(v) == null) {
+        return false;
+      }
+      if (v.isNotEmpty &&
+          f.type == PpclFieldType.date &&
+          (v.length != 10 || DateTime.tryParse(v) == null)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  Future<void> _autoSave() async {
+    if (_submitting || _saving) return;
+    setState(() => _saving = true);
+    try {
+      final api = context.read<PpclApi>();
+      await api.update(widget.slug, widget.uuid!, _buildPayload());
+      if (!mounted) return;
+      setState(() {
+        _dirty = false;
+        _saving = false;
+        _lastSavedAt = DateTime.now();
+      });
+    } catch (_) {
+      // Autoguardado silencioso: si falla, se queda dirty y se
+      // reintenta en el próximo cambio.
+      if (!mounted) return;
+      setState(() => _saving = false);
     }
   }
 
@@ -88,7 +156,8 @@ class _PpclFormScreenState extends State<PpclFormScreen> {
       final s = '${d.year.toString().padLeft(4, '0')}-'
           '${d.month.toString().padLeft(2, '0')}-'
           '${d.day.toString().padLeft(2, '0')}';
-      setState(() => ctrl.text = s);
+      ctrl.text = s;
+      _onFieldChanged();
     }
   }
 
@@ -143,11 +212,56 @@ class _PpclFormScreenState extends State<PpclFormScreen> {
   Widget build(BuildContext context) {
     final title = _isEdit ? 'Editar registro' : 'Nuevo registro';
     return Scaffold(
-      appBar: AppBar(title: Text(title)),
+      appBar: AppBar(
+        title: Text(title),
+        actions: [
+          if (_isEdit)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: _saveIndicator(),
+            ),
+        ],
+      ),
       body: _buildBody(),
       bottomNavigationBar:
           (_loading || _error != null) ? null : _buildBottomBar(),
     );
+  }
+
+  Widget _saveIndicator() {
+    if (_saving) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              width: 14,
+              height: 14,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+            SizedBox(width: 6),
+            Text('Guardando…', style: TextStyle(fontSize: 12)),
+          ],
+        ),
+      );
+    }
+    if (_dirty) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(horizontal: 8, vertical: 14),
+        child: Text('Sin guardar',
+            style: TextStyle(fontSize: 12, fontStyle: FontStyle.italic)),
+      );
+    }
+    if (_lastSavedAt != null) {
+      final h = _lastSavedAt!.hour.toString().padLeft(2, '0');
+      final m = _lastSavedAt!.minute.toString().padLeft(2, '0');
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 14),
+        child: Text('Guardado $h:$m', style: const TextStyle(fontSize: 12)),
+      );
+    }
+    return const SizedBox.shrink();
   }
 
   Widget _buildBody() {
@@ -263,18 +377,42 @@ class _PpclFormScreenState extends State<PpclFormScreen> {
     );
   }
 
+  /// Semaforo para un campo (helper + color).
+  /// Devuelve null si no aplica o si el valor está vacío.
+  SemaforoEstado? _semaforo(PpclFieldSpec f) {
+    final v = _controllers[f.key]!.text.trim();
+    if (v.isEmpty) return null;
+    final numVal = num.tryParse(v);
+    if (numVal == null) return null;
+    return evaluarSemaforo(widget.slug, f.key, numVal);
+  }
+
   Widget _buildField(PpclFieldSpec f) {
     final label = f.required ? '${f.label} *' : f.label;
     final ctrl = _controllers[f.key]!;
+    final s = _semaforo(f);
+    final helperText = switch (s) {
+      null => null,
+      SemaforoEstado.ok => 'OK',
+      SemaforoEstado.fueraDeRango => 'Fuera de rango',
+    };
+    final helperColor = switch (s) {
+      null => null,
+      SemaforoEstado.ok => Colors.green.shade700,
+      SemaforoEstado.fueraDeRango => Colors.red.shade700,
+    };
 
     if (f.type == PpclFieldType.date) {
       return TextFormField(
         controller: ctrl,
+        onChanged: (_) => _onFieldChanged(),
         decoration: InputDecoration(
           labelText: label,
           hintText: 'yyyy-MM-dd',
           prefixIcon: const Icon(Icons.event_outlined),
           border: const OutlineInputBorder(),
+          helperText: helperText,
+          helperStyle: helperColor == null ? null : TextStyle(color: helperColor),
           suffixIcon: IconButton(
             tooltip: 'Elegir fecha',
             icon: const Icon(Icons.calendar_month_outlined),
@@ -297,10 +435,11 @@ class _PpclFormScreenState extends State<PpclFormScreen> {
     final hint = switch (f.type) {
       PpclFieldType.number => 'Número',
       PpclFieldType.text => null,
-      PpclFieldType.date => null, // no llega aquí
+      PpclFieldType.date => null,
     };
     return TextFormField(
       controller: ctrl,
+      onChanged: (_) => _onFieldChanged(),
       keyboardType: f.type == PpclFieldType.number
           ? const TextInputType.numberWithOptions(decimal: true)
           : TextInputType.text,
@@ -308,6 +447,8 @@ class _PpclFormScreenState extends State<PpclFormScreen> {
         labelText: label,
         hintText: hint,
         border: const OutlineInputBorder(),
+        helperText: helperText,
+        helperStyle: helperColor == null ? null : TextStyle(color: helperColor),
       ),
       validator: (v) {
         final s = v?.trim() ?? '';

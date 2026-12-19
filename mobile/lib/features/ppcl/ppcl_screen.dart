@@ -1,3 +1,7 @@
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -20,6 +24,7 @@ class _PpclScreenState extends State<PpclScreen>
   );
   DateTime _mes = DateTime(DateTime.now().year, DateTime.now().month, 1);
   int _reloadKey = 0;
+  bool _exporting = false;
 
   String get _mesSlug =>
       '${_mes.year.toString().padLeft(4, '0')}-'
@@ -59,6 +64,86 @@ class _PpclScreenState extends State<PpclScreen>
     }
   }
 
+  Future<void> _exportMonth() async {
+    if (_exporting) return;
+    setState(() => _exporting = true);
+    try {
+      final api = context.read<PpclApi>();
+      final agg = await api.getMes(_mesSlug);
+
+      final registros = <Map<String, dynamic>>[];
+      agg.porTabla.forEach((tabla, list) {
+        for (final r in list) {
+          registros.add({
+            'tabla': tabla,
+            'uuid': r.uuid,
+            'datos': r.datos,
+            'fechaCreacion': r.fechaCreacion,
+            'fechaModificacion': r.fechaModificacion,
+          });
+        }
+      });
+      final payload = {
+        'registros': registros,
+        'timestamp': DateTime.now().toUtc().toIso8601String(),
+      };
+      final jsonBody = jsonEncode(payload);
+      final hash = sha256.convert(utf8.encode(jsonBody)).toString();
+      final txt = '''@@JSON_START@@
+@@SCHEMA_VERSION:1.0@@
+@@SHA256:$hash@@
+$jsonBody
+@@JSON_END@@''';
+
+      if (!mounted) return;
+      setState(() => _exporting = false);
+      _showExportDialog(txt, _mesSlug);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _exporting = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('No se pudo exportar: $e')),
+      );
+    }
+  }
+
+  void _showExportDialog(String txt, String mes) {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Exportar PPCL $mes'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: SingleChildScrollView(
+            child: SelectableText(
+              txt,
+              style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cerrar'),
+          ),
+          FilledButton.icon(
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: txt));
+              if (!ctx.mounted) return;
+              Navigator.pop(ctx);
+              if (!mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Copiado al portapapeles')),
+              );
+            },
+            icon: const Icon(Icons.copy),
+            label: const Text('Copiar'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -70,6 +155,17 @@ class _PpclScreenState extends State<PpclScreen>
             tooltip: 'Mes actual',
             onPressed: _goToday,
             icon: const Icon(Icons.today),
+          ),
+          IconButton(
+            tooltip: 'Exportar mes',
+            onPressed: _exporting ? null : _exportMonth,
+            icon: _exporting
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.file_download_outlined),
           ),
         ],
         bottom: PreferredSize(

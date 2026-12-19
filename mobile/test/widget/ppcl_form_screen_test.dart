@@ -23,7 +23,9 @@ class _FakePpclApi implements PpclApi {
 
   @override
   Future<PpclRecordDto> create(
-      String slug, Map<String, dynamic> payload) async {
+    String slug,
+    Map<String, dynamic> payload,
+  ) async {
     createCalls++;
     lastSlug = slug;
     lastPayload = Map.from(payload);
@@ -32,7 +34,10 @@ class _FakePpclApi implements PpclApi {
 
   @override
   Future<PpclRecordDto> update(
-      String slug, String uuid, Map<String, dynamic> payload) async {
+    String slug,
+    String uuid,
+    Map<String, dynamic> payload,
+  ) async {
     updateCalls++;
     lastSlug = slug;
     lastUuid = uuid;
@@ -42,32 +47,35 @@ class _FakePpclApi implements PpclApi {
 
   @override
   Future<PagedResult<PpclRecordDto>> listByTabla(
-          String slug, {String? mes, int page = 1, int pageSize = 20}) async =>
-      const PagedResult(items: [], page: 1, pageSize: 20, total: 0);
+    String slug, {
+    String? mes,
+    int page = 1,
+    int pageSize = 20,
+  }) async => const PagedResult(items: [], page: 1, pageSize: 20, total: 0);
 
   @override
   Future<PpclMesAgregado> getMes(String mes) => throw UnimplementedError();
 }
 
 PpclRecordDto _dtoNew() => PpclRecordDto(
-      uuid: 'nuevo-1',
-      datos: const {},
-      fechaCreacion: '2026-12-01T00:00:00Z',
-      fechaModificacion: '2026-12-01T00:00:00Z',
-    );
+  uuid: 'nuevo-1',
+  datos: const {},
+  fechaCreacion: '2026-12-01T00:00:00Z',
+  fechaModificacion: '2026-12-01T00:00:00Z',
+);
 
 PpclRecordDto _existing() => PpclRecordDto(
-      uuid: 'x',
-      datos: const {
-        'Fecha': '2026-12-20',
-        'Cloro': 0.7,
-        'Ph': 7.2,
-        'Estado': 'OK',
-        'Mes': '2026-12',
-      },
-      fechaCreacion: '2026-12-01T00:00:00Z',
-      fechaModificacion: '2026-12-01T00:00:00Z',
-    );
+  uuid: 'x',
+  datos: const {
+    'Fecha': '2026-12-20',
+    'Cloro': 0.7,
+    'Ph': 7.2,
+    'Estado': 'OK',
+    'Mes': '2026-12',
+  },
+  fechaCreacion: '2026-12-01T00:00:00Z',
+  fechaModificacion: '2026-12-01T00:00:00Z',
+);
 
 Widget _wrap(PpclApi api, {String slug = 'cloro-ph', String? uuid}) {
   return Provider<PpclApi>.value(
@@ -90,16 +98,21 @@ void main() {
     expect(find.widgetWithText(TextFormField, 'pH'), findsOneWidget);
   });
 
-  testWidgets('modo crear: submit llama create con payload y Mes',
-      (tester) async {
+  testWidgets('modo crear: submit llama create con payload y Mes', (
+    tester,
+  ) async {
     final api = _FakePpclApi();
     await tester.pumpWidget(_wrap(api));
     await tester.pumpAndSettle();
 
     await tester.enterText(
-        find.widgetWithText(TextFormField, 'Fecha *'), '2026-12-20');
+      find.widgetWithText(TextFormField, 'Fecha *'),
+      '2026-12-20',
+    );
     await tester.enterText(
-        find.widgetWithText(TextFormField, 'Cloro (mg/L)'), '0.7');
+      find.widgetWithText(TextFormField, 'Cloro (mg/L)'),
+      '0.7',
+    );
     await tester.enterText(find.widgetWithText(TextFormField, 'pH'), '7.2');
 
     await tester.tap(find.widgetWithText(FilledButton, 'Crear registro'));
@@ -121,11 +134,13 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Editar registro'), findsOneWidget);
-    final fechaField = tester
-        .widget<TextFormField>(find.widgetWithText(TextFormField, 'Fecha *'));
+    final fechaField = tester.widget<TextFormField>(
+      find.widgetWithText(TextFormField, 'Fecha *'),
+    );
     expect(fechaField.controller?.text, '2026-12-20');
     final cloroField = tester.widget<TextFormField>(
-        find.widgetWithText(TextFormField, 'Cloro (mg/L)'));
+      find.widgetWithText(TextFormField, 'Cloro (mg/L)'),
+    );
     expect(cloroField.controller?.text, '0.7');
   });
 
@@ -137,7 +152,9 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.enterText(
-        find.widgetWithText(TextFormField, 'Cloro (mg/L)'), '0.9');
+      find.widgetWithText(TextFormField, 'Cloro (mg/L)'),
+      '0.9',
+    );
 
     await tester.tap(find.widgetWithText(FilledButton, 'Guardar cambios'));
     await tester.pumpAndSettle();
@@ -149,5 +166,45 @@ void main() {
     expect(api.lastPayload!['Fecha'], '2026-12-20');
     expect(api.lastPayload!['Estado'], 'OK');
     expect(api.lastPayload!['Mes'], '2026-12');
+  });
+  testWidgets('modo edición: autoguardado tras 8s si hay cambios', (
+    tester,
+  ) async {
+    final api = _FakePpclApi();
+    api.onGet = (_, _) async => _existing();
+
+    await tester.pumpWidget(_wrap(api, uuid: 'x'));
+    await tester.pumpAndSettle();
+    expect(api.updateCalls, 0);
+
+    // Cambiamos Cloro → marca dirty y programa timer
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Cloro (mg/L)'),
+      '0.9',
+    );
+    await tester.pump();
+
+    // Antes de 8s no debe haber autoguardado
+    await tester.pump(const Duration(seconds: 5));
+    expect(api.updateCalls, 0);
+
+    // Pasados 8s se dispara
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+    expect(api.updateCalls, 1);
+    expect(api.lastPayload!['Cloro'], 0.9);
+  });
+
+  testWidgets('modo edición: sin cambios no autoguarda', (tester) async {
+    final api = _FakePpclApi();
+    api.onGet = (_, _) async => _existing();
+
+    await tester.pumpWidget(_wrap(api, uuid: 'x'));
+    await tester.pumpAndSettle();
+
+    // No tocamos nada → esperamos 10s
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pumpAndSettle();
+    expect(api.updateCalls, 0);
   });
 }
