@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import '../data/auth/auth_service.dart';
 import '../features/auth/change_password_screen.dart';
 import '../features/auth/login_screen.dart';
+import '../features/historial/historial_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/inventory/inventory_screen.dart';
 import '../features/maintenance/maintenance_detail_screen.dart';
@@ -98,6 +99,11 @@ GoRouter createRouter(AuthService auth) {
             name: 'notas-edit',
             builder: (_, state) =>
                 NotaFormScreen(uuid: state.pathParameters['uuid']!),
+          ),
+          GoRoute(
+            path: '/historial',
+            name: 'historial',
+            builder: (_, _) => const HistorialScreen(),
           ),
           GoRoute(
             path: '/ppcl',

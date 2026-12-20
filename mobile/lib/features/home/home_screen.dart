@@ -66,17 +66,21 @@ class _HomeScreenState extends State<HomeScreen> {
     Navigator.of(context, rootNavigator: true).pop();
     final messenger = ScaffoldMessenger.of(context);
     if (result != null) {
-      messenger.showSnackBar(SnackBar(
-        content: Text(
-          'Sincronizado · ${result.appliedServerChanges} cambios servidor · '
-          '${result.pushedChanges} enviados · ${result.conflicts} conflictos',
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            'Sincronizado · ${result.appliedServerChanges} cambios servidor · '
+            '${result.pushedChanges} enviados · ${result.conflicts} conflictos',
+          ),
         ),
-      ));
+      );
     } else {
-      messenger.showSnackBar(SnackBar(
-        content: Text('No se pudo sincronizar: ${ctrl.lastError ?? "error"}'),
-        backgroundColor: Theme.of(context).colorScheme.error,
-      ));
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('No se pudo sincronizar: ${ctrl.lastError ?? "error"}'),
+          backgroundColor: Theme.of(context).colorScheme.error,
+        ),
+      );
     }
   }
 
@@ -345,6 +349,14 @@ class _DashboardContent extends StatelessWidget {
           title: 'Notas de turno',
           subtitle: 'Ver, crear y completar notas',
           onTap: () => context.push('/notas'),
+        ),
+
+        const SizedBox(height: 20),
+        _QuickAccessTile(
+          icon: Icons.history,
+          title: 'Historial',
+          subtitle: 'Mantenimientos finalizados y rechazados',
+          onTap: () => context.push('/historial'),
         ),
 
         const SizedBox(height: 20),

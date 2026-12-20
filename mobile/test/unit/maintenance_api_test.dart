@@ -226,4 +226,27 @@ void main() {
     expect(body['urgente'], true);
     expect(body['categoria'], 'Fontanería');
   });
+  test('list envía tecnico como query param', () async {
+    late Uri captured;
+    final client = ApiClient(
+      baseUrl: 'http://x',
+      inner: MockClient((req) async {
+        captured = req.url;
+        return http.Response(
+          jsonEncode({
+            'ok': true,
+            'data': [],
+            'page': 1,
+            'pageSize': 20,
+            'total': 0,
+          }),
+          200,
+        );
+      }),
+    );
+
+    await MaintenanceApi(client).list(tecnico: 'Juan');
+
+    expect(captured.queryParameters['tecnico'], 'Juan');
+  });
 }

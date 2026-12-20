@@ -18,6 +18,7 @@ class _FakeMaintenanceApi implements MaintenanceApi {
     String? estado,
     String? fechaInicio,
     String? fechaFin,
+    String? tecnico,
   }) => _handler(page, estado);
 
   @override

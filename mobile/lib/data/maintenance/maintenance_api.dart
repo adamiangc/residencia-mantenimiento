@@ -11,6 +11,7 @@ class MaintenanceApi {
     String? estado,
     String? fechaInicio,
     String? fechaFin,
+    String? tecnico,
   }) async {
     final qp = <String, String>{
       'page': '$page',
@@ -19,16 +20,15 @@ class MaintenanceApi {
       if (fechaInicio != null && fechaInicio.isNotEmpty)
         'fechaInicio': fechaInicio,
       if (fechaFin != null && fechaFin.isNotEmpty) 'fechaFin': fechaFin,
+      if (tecnico != null && tecnico.isNotEmpty) 'tecnico': tecnico,
     };
     final query = Uri(queryParameters: qp).query;
     final body = await _http.get('/api/mantenimientos?$query');
     final rawItems = (body['data'] as List?) ?? const [];
     return PagedResult<MantenimientoDto>(
       items: rawItems
-          .map(
-            (e) =>
-                MantenimientoDto.fromJson((e as Map).cast<String, dynamic>()),
-          )
+          .map((e) =>
+              MantenimientoDto.fromJson((e as Map).cast<String, dynamic>()))
           .toList(),
       page: (body['page'] as num?)?.toInt() ?? page,
       pageSize: (body['pageSize'] as num?)?.toInt() ?? pageSize,
@@ -73,27 +73,6 @@ class MaintenanceApi {
     );
   }
 
-  Future<MantenimientoDto> finalizar(
-    String uuid, {
-    String finalizadoDesde = 'Movil',
-  }) {
-    return _http.postData<MantenimientoDto>(
-      '/api/mantenimientos/$uuid/finalizar',
-      body: {'finalizadoDesde': finalizadoDesde},
-      parse: (data) =>
-          MantenimientoDto.fromJson((data as Map).cast<String, dynamic>()),
-    );
-  }
-
-  Future<MantenimientoDto> rechazar(String uuid, String motivoRechazo) {
-    return _http.postData<MantenimientoDto>(
-      '/api/mantenimientos/$uuid/rechazar',
-      body: {'motivoRechazo': motivoRechazo},
-      parse: (data) =>
-          MantenimientoDto.fromJson((data as Map).cast<String, dynamic>()),
-    );
-  }
-
   Future<MantenimientoDto> update(
     String uuid, {
     required String ubicacionUuid,
@@ -123,6 +102,27 @@ class MaintenanceApi {
         'recordatorioUuid': recordatorioUuid,
         'pausadoHasta': pausadoHasta,
       },
+      parse: (data) =>
+          MantenimientoDto.fromJson((data as Map).cast<String, dynamic>()),
+    );
+  }
+
+  Future<MantenimientoDto> finalizar(
+    String uuid, {
+    String finalizadoDesde = 'Movil',
+  }) {
+    return _http.postData<MantenimientoDto>(
+      '/api/mantenimientos/$uuid/finalizar',
+      body: {'finalizadoDesde': finalizadoDesde},
+      parse: (data) =>
+          MantenimientoDto.fromJson((data as Map).cast<String, dynamic>()),
+    );
+  }
+
+  Future<MantenimientoDto> rechazar(String uuid, String motivoRechazo) {
+    return _http.postData<MantenimientoDto>(
+      '/api/mantenimientos/$uuid/rechazar',
+      body: {'motivoRechazo': motivoRechazo},
       parse: (data) =>
           MantenimientoDto.fromJson((data as Map).cast<String, dynamic>()),
     );

@@ -40,11 +40,13 @@ public sealed class MantenimientosController : ControllerBase
     [HttpGet]
     public async Task<ActionResult<ApiPagedResult<IReadOnlyList<MantenimientoDto>>>> GetAll(
         [FromQuery] int? page, [FromQuery] int? pageSize,
-        [FromQuery] string? estado, [FromQuery] string? fechaInicio, [FromQuery] string? fechaFin,
+        [FromQuery] string? estado, [FromQuery] string? fechaInicio,
+        [FromQuery] string? fechaFin, [FromQuery] string? tecnico,
         CancellationToken ct)
     {
         var p = PagedQuery.From(page, pageSize);
-        var (items, total) = await _repo.GetPagedAsync(p, estado, fechaInicio, fechaFin, ct);
+        var (items, total) = await _repo.GetPagedAsync(
+            p, estado, fechaInicio, fechaFin, tecnico, ct);
         var dtos = items.Select(MantenimientoDto.From).ToList();
         return Ok(ApiPagedResult<IReadOnlyList<MantenimientoDto>>.Success(
             dtos, p.Page, p.PageSize, total));

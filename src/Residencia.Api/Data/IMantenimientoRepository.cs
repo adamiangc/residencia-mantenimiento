@@ -7,7 +7,7 @@ public interface IMantenimientoRepository
 {
     Task<(IReadOnlyList<Mantenimiento> items, long total)> GetPagedAsync(
         PagedQuery p, string? estado, string? fechaInicio, string? fechaFin,
-        CancellationToken ct = default);
+        string? tecnico, CancellationToken ct = default);
     Task<Mantenimiento?> GetByUuidAsync(string uuid, CancellationToken ct = default);
     Task<Mantenimiento> InsertAsync(Mantenimiento m, string actor, CancellationToken ct = default);
     Task<Mantenimiento> UpdateAsync(Mantenimiento m, string actor, CancellationToken ct = default);

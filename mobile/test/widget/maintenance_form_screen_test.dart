@@ -77,6 +77,7 @@ class _FakeMaintenanceApi implements MaintenanceApi {
     String? estado,
     String? fechaInicio,
     String? fechaFin,
+    String? tecnico,
   }) async => const PagedResult(items: [], page: 1, pageSize: 20, total: 0);
 
   @override

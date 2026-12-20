@@ -18,18 +18,20 @@ public sealed class MantenimientoRepository : IMantenimientoRepository
 
     public async Task<(IReadOnlyList<Mantenimiento> items, long total)> GetPagedAsync(
         PagedQuery p, string? estado, string? fechaInicio, string? fechaFin,
-        CancellationToken ct = default)
+        string? tecnico, CancellationToken ct = default)
     {
         var where = new List<string> { "IsDeleted = 0" };
         if (!string.IsNullOrEmpty(estado)) where.Add("Estado = @estado");
         if (!string.IsNullOrEmpty(fechaInicio)) where.Add("FechaProgramada >= @fechaInicio");
         if (!string.IsNullOrEmpty(fechaFin)) where.Add("FechaProgramada <= @fechaFin");
+        if (!string.IsNullOrEmpty(tecnico))
+            where.Add("(Tecnico IS NOT NULL AND LOWER(Tecnico) LIKE '%' || LOWER(@tecnico) || '%')");
         var whereSql = "WHERE " + string.Join(" AND ", where);
 
         using var conn = _db.CreateProConnection();
         var total = await conn.ExecuteScalarAsync<long>(
             $"SELECT COUNT(*) FROM Mantenimientos {whereSql}",
-            new { estado, fechaInicio, fechaFin });
+            new { estado, fechaInicio, fechaFin, tecnico });
 
         var items = await conn.QueryAsync<Mantenimiento>(
             $"""
@@ -37,7 +39,15 @@ public sealed class MantenimientoRepository : IMantenimientoRepository
              ORDER BY FechaProgramada DESC, FechaCreacion DESC
              LIMIT @take OFFSET @skip
              """,
-            new { estado, fechaInicio, fechaFin, take = p.PageSize, skip = p.Offset });
+            new
+            {
+                estado,
+                fechaInicio,
+                fechaFin,
+                tecnico,
+                take = p.PageSize,
+                skip = p.Offset
+            });
 
         return (items.ToList(), total);
     }
