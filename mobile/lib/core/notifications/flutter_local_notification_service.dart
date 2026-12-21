@@ -75,6 +75,15 @@ class FlutterLocalNotificationService implements NotificationService {
   }
 
   @override
+  Future<bool> isPermissionGranted() async {
+    await init();
+    final androidPlugin = _plugin.resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin>();
+    if (androidPlugin == null) return false;
+    return await androidPlugin.areNotificationsEnabled() ?? false;
+  }
+
+  @override
   Future<void> schedule({
     required int id,
     required String title,

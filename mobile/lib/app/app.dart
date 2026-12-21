@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../core/http/api_client.dart';
+import '../core/notifications/notification_controller.dart';
+import '../core/notifications/notification_service.dart';
 import '../core/theme/app_theme.dart';
 import '../data/auth/auth_api.dart';
 import '../data/auth/auth_service.dart';
@@ -21,9 +23,14 @@ import '../data/ubicaciones/ubicacion_api.dart';
 import 'router.dart';
 
 class ResidenciaApp extends StatefulWidget {
-  const ResidenciaApp({super.key, required this.authService});
+  const ResidenciaApp({
+    super.key,
+    required this.authService,
+    required this.notificationService,
+  });
 
   final AuthService authService;
+  final NotificationService notificationService;
 
   @override
   State<ResidenciaApp> createState() => _ResidenciaAppState();
@@ -32,6 +39,11 @@ class ResidenciaApp extends StatefulWidget {
 class _ResidenciaAppState extends State<ResidenciaApp> {
   late final GoRouter _router = createRouter(widget.authService);
   late final ApiClient _api = ApiClient(auth: widget.authService);
+
+  late final MaintenanceApi _maintenanceApi = MaintenanceApi(_api);
+  late final NotaApi _notaApi = NotaApi(_api);
+  late final RecordatorioApi _recordatorioApi = RecordatorioApi(_api);
+
   late final SyncService _syncService = SyncService(
     client: SyncClient(http: _api),
     store: NoOpLocalSyncStore(),
@@ -42,14 +54,28 @@ class _ResidenciaAppState extends State<ResidenciaApp> {
     service: _syncService,
   );
 
+  late final NotificationController _notifController = NotificationController(
+    auth: widget.authService,
+    service: widget.notificationService,
+    maintenanceApi: _maintenanceApi,
+    notaApi: _notaApi,
+    recordatorioApi: _recordatorioApi,
+  );
+
   @override
   void initState() {
     super.initState();
     _syncController.loadLastSyncAt();
+    _notifController.loadLastReprogramAt();
+    // Al abrir la app, si hay sesión y han pasado >30 min, reprograma.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _notifController.maybeReprogramOnStart();
+    });
   }
 
   @override
   void dispose() {
+    _notifController.dispose();
     _syncController.dispose();
     _api.close();
     super.dispose();
@@ -61,17 +87,19 @@ class _ResidenciaAppState extends State<ResidenciaApp> {
       providers: [
         ChangeNotifierProvider<AuthService>.value(value: widget.authService),
         Provider<ApiClient>.value(value: _api),
+        Provider<NotificationService>.value(value: widget.notificationService),
         Provider<AuthApi>(create: (_) => AuthApi(_api)),
         Provider<DashboardApi>(create: (_) => DashboardApi(_api)),
-        Provider<MaintenanceApi>(create: (_) => MaintenanceApi(_api)),
+        Provider<MaintenanceApi>.value(value: _maintenanceApi),
         Provider<UbicacionApi>(create: (_) => UbicacionApi(_api)),
         Provider<InventoryApi>(create: (_) => InventoryApi(_api)),
-        Provider<RecordatorioApi>(create: (_) => RecordatorioApi(_api)),
-        Provider<NotaApi>(create: (_) => NotaApi(_api)),
+        Provider<RecordatorioApi>.value(value: _recordatorioApi),
+        Provider<NotaApi>.value(value: _notaApi),
         Provider<PpclApi>(create: (_) => PpclApi(_api)),
         Provider<PuntoMuestreoApi>(create: (_) => PuntoMuestreoApi(_api)),
-        ChangeNotifierProvider<SyncController>.value(
-            value: _syncController),
+        ChangeNotifierProvider<SyncController>.value(value: _syncController),
+        ChangeNotifierProvider<NotificationController>.value(
+            value: _notifController),
       ],
       child: MaterialApp.router(
         title: 'Residencia VDN',

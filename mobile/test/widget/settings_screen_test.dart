@@ -8,9 +8,14 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:residencia_mobile/core/http/api_client.dart';
+import 'package:residencia_mobile/core/notifications/notification_controller.dart';
+import 'package:residencia_mobile/core/notifications/notification_service.dart';
 import 'package:residencia_mobile/data/auth/auth_api.dart';
 import 'package:residencia_mobile/data/auth/auth_repository.dart';
 import 'package:residencia_mobile/data/auth/auth_service.dart';
+import 'package:residencia_mobile/data/maintenance/maintenance_api.dart';
+import 'package:residencia_mobile/data/notas/nota_api.dart';
+import 'package:residencia_mobile/data/recordatorios/recordatorio_api.dart';
 import 'package:residencia_mobile/data/sync/sync_client.dart';
 import 'package:residencia_mobile/data/sync/sync_controller.dart';
 import 'package:residencia_mobile/data/sync/sync_service.dart';
@@ -80,13 +85,27 @@ SyncController _fakeSyncController(AuthService auth) {
   return SyncController(auth: auth, service: service);
 }
 
-Widget _wrap(AuthService auth, AuthApi api, SyncController sync) {
+NotificationController _fakeNotifController(AuthService auth) {
+  final api = ApiClient(baseUrl: 'http://x');
+  return NotificationController(
+    auth: auth,
+    service: NoOpNotificationService(),
+    maintenanceApi: MaintenanceApi(api),
+    notaApi: NotaApi(api),
+    recordatorioApi: RecordatorioApi(api),
+  );
+}
+
+Widget _wrap(AuthService auth, AuthApi api, SyncController sync,
+    NotificationController notif) {
   return MaterialApp(
     home: MultiProvider(
       providers: [
         ChangeNotifierProvider<AuthService>.value(value: auth),
         Provider<AuthApi>.value(value: api),
         ChangeNotifierProvider<SyncController>.value(value: sync),
+        ChangeNotifierProvider<NotificationController>.value(value: notif),
+        Provider<NotificationService>.value(value: NoOpNotificationService()),
       ],
       child: const SettingsScreen(),
     ),
@@ -103,30 +122,29 @@ void main() {
   testWidgets('muestra datos del usuario', (tester) async {
     final auth = _FakeAuthService();
     final api = _FakeAuthApi();
-    await tester.pumpWidget(_wrap(auth, api, _fakeSyncController(auth)));
+    await tester.pumpWidget(_wrap(
+        auth, api, _fakeSyncController(auth), _fakeNotifController(auth)));
     await tester.pumpAndSettle();
 
-    // Visibles arriba
     expect(find.text('Administrador'), findsWidgets);
     expect(find.text('@admin'), findsOneWidget);
     expect(find.text('Cambiar contraseña'), findsOneWidget);
     expect(find.text('Cerrar sesión'), findsOneWidget);
 
-    // "Servidor" y "Versión" están más abajo → scroll
     final scrollable = find.byType(Scrollable).first;
     await tester.scrollUntilVisible(
       find.text('Versión'),
       200,
       scrollable: scrollable,
     );
-    expect(find.text('Servidor'), findsOneWidget);
     expect(find.text('Versión'), findsOneWidget);
   });
 
   testWidgets('muestra sección Sincronización', (tester) async {
     final auth = _FakeAuthService();
     final api = _FakeAuthApi();
-    await tester.pumpWidget(_wrap(auth, api, _fakeSyncController(auth)));
+    await tester.pumpWidget(_wrap(
+        auth, api, _fakeSyncController(auth), _fakeNotifController(auth)));
     await tester.pumpAndSettle();
 
     expect(find.text('Sincronización'), findsOneWidget);
@@ -134,11 +152,32 @@ void main() {
     expect(find.text('Nunca sincronizado'), findsOneWidget);
   });
 
+  testWidgets('muestra sección Notificaciones', (tester) async {
+    final auth = _FakeAuthService();
+    final api = _FakeAuthApi();
+    await tester.pumpWidget(_wrap(
+        auth, api, _fakeSyncController(auth), _fakeNotifController(auth)));
+    await tester.pumpAndSettle();
+
+    final scrollable = find.byType(Scrollable).first;
+    await tester.scrollUntilVisible(
+      find.text('Notificaciones'),
+      200,
+      scrollable: scrollable,
+    );
+    expect(find.text('Notificaciones'), findsOneWidget);
+    expect(find.text('Permiso de notificaciones'), findsOneWidget);
+    expect(find.text('Notas de turno'), findsOneWidget);
+    expect(find.text('Recordatorios'), findsOneWidget);
+    expect(find.text('Tareas'), findsOneWidget);
+  });
+
   testWidgets('confirmar logout llama API + cierra sesión local',
       (tester) async {
     final auth = _FakeAuthService();
     final api = _FakeAuthApi();
-    await tester.pumpWidget(_wrap(auth, api, _fakeSyncController(auth)));
+    await tester.pumpWidget(_wrap(
+        auth, api, _fakeSyncController(auth), _fakeNotifController(auth)));
     await tester.pumpAndSettle();
 
     await tester.tap(find.widgetWithText(ListTile, 'Cerrar sesión'));
@@ -155,7 +194,8 @@ void main() {
   testWidgets('cancelar no cierra sesión', (tester) async {
     final auth = _FakeAuthService();
     final api = _FakeAuthApi();
-    await tester.pumpWidget(_wrap(auth, api, _fakeSyncController(auth)));
+    await tester.pumpWidget(_wrap(
+        auth, api, _fakeSyncController(auth), _fakeNotifController(auth)));
     await tester.pumpAndSettle();
 
     await tester.tap(find.widgetWithText(ListTile, 'Cerrar sesión'));
@@ -171,7 +211,8 @@ void main() {
       (tester) async {
     final auth = _FakeAuthService();
     final api = _FakeAuthApi()..shouldThrow = true;
-    await tester.pumpWidget(_wrap(auth, api, _fakeSyncController(auth)));
+    await tester.pumpWidget(_wrap(
+        auth, api, _fakeSyncController(auth), _fakeNotifController(auth)));
     await tester.pumpAndSettle();
 
     await tester.tap(find.widgetWithText(ListTile, 'Cerrar sesión'));

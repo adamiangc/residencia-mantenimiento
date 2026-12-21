@@ -4,18 +4,14 @@ import 'flutter_local_notification_service.dart';
 export 'notification_channels.dart';
 import 'notification_channels.dart';
 
-/// Contrato de notificaciones locales. Implementación real en
-/// `FlutterLocalNotificationService`; `NoOpNotificationService` para web y
-/// tests.
+/// Contrato de notificaciones locales.
 abstract class NotificationService {
-  /// Inicializa el plugin, zona horaria y canales. Idempotente.
   Future<void> init();
-
-  /// Pide permiso de notificaciones (Android 13+) y de alarmas exactas
-  /// (Android 12+). Devuelve `true` si se concedió el de notificaciones.
   Future<bool> requestPermission();
 
-  /// Programa una notificación. Si `when` ya pasó, no hace nada.
+  /// Consulta (sin pedir) si el permiso de notificaciones está concedido.
+  Future<bool> isPermissionGranted();
+
   Future<void> schedule({
     required int id,
     required String title,
@@ -29,13 +25,15 @@ abstract class NotificationService {
   Future<void> cancelAll();
 }
 
-/// Implementación no-op para web y para tests unitarios.
 class NoOpNotificationService implements NotificationService {
   @override
   Future<void> init() async {}
 
   @override
   Future<bool> requestPermission() async => false;
+
+  @override
+  Future<bool> isPermissionGranted() async => false;
 
   @override
   Future<void> schedule({
@@ -54,9 +52,6 @@ class NoOpNotificationService implements NotificationService {
   Future<void> cancelAll() async {}
 }
 
-/// Devuelve la implementación adecuada según la plataforma.
-/// - Web: `NoOp` (el plugin no funciona en Chrome).
-/// - Android/iOS: `FlutterLocalNotificationService`.
 NotificationService createNotificationService() {
   if (kIsWeb) return NoOpNotificationService();
   return FlutterLocalNotificationService();

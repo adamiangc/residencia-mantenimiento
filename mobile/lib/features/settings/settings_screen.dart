@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/config/api_config.dart';
+import '../../core/notifications/notification_controller.dart';
+import '../../core/notifications/notification_service.dart';
 import '../../data/auth/auth_api.dart';
 import '../../data/auth/auth_repository.dart';
 import '../../data/auth/auth_service.dart';
@@ -18,6 +20,32 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   bool _loggingOut = false;
+  bool? _permissionGranted;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadPermission());
+  }
+
+  Future<void> _loadPermission() async {
+    try {
+      final svc = context.read<NotificationService>();
+      final granted = await svc.isPermissionGranted();
+      if (mounted) setState(() => _permissionGranted = granted);
+    } catch (_) {
+      if (mounted) setState(() => _permissionGranted = false);
+    }
+  }
+
+  Future<void> _requestPermission() async {
+    final svc = context.read<NotificationService>();
+    await svc.requestPermission();
+    await _loadPermission();
+    if (!mounted) return;
+    final ctrl = context.read<NotificationController>();
+    await ctrl.reprogram();
+  }
 
   Future<void> _confirmLogout() async {
     final confirmed = await showDialog<bool>(
@@ -153,10 +181,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
         '${l.minute.toString().padLeft(2, '0')}';
   }
 
+  String _lastNotifLabel(NotificationController nc) {
+    final t = nc.lastReprogramAt;
+    if (t == null) return 'Sin programar';
+    final l = t.toLocal();
+    return 'Última: '
+        '${l.day.toString().padLeft(2, '0')}/'
+        '${l.month.toString().padLeft(2, '0')}/'
+        '${l.year} '
+        '${l.hour.toString().padLeft(2, '0')}:'
+        '${l.minute.toString().padLeft(2, '0')}';
+  }
+
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthService>();
     final sync = context.watch<SyncController>();
+    final notif = context.watch<NotificationController>();
     final user = auth.user;
     final theme = Theme.of(context);
 
@@ -237,6 +278,68 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
           const SizedBox(height: 24),
+          const _SectionHeader(title: 'Notificaciones'),
+          Card(
+            margin: EdgeInsets.zero,
+            child: Column(
+              children: [
+                ListTile(
+                  leading: Icon(
+                    _permissionGranted == true
+                        ? Icons.notifications_active
+                        : Icons.notifications_off,
+                    color: _permissionGranted == true
+                        ? theme.colorScheme.primary
+                        : theme.colorScheme.onSurfaceVariant,
+                  ),
+                  title: const Text('Permiso de notificaciones'),
+                  subtitle: Text(
+                    _permissionGranted == null
+                        ? 'Comprobando…'
+                        : _permissionGranted == true
+                            ? 'Concedido'
+                            : 'Denegado',
+                  ),
+                  trailing: _permissionGranted == true
+                      ? null
+                      : TextButton(
+                          onPressed: _requestPermission,
+                          child: const Text('Solicitar'),
+                        ),
+                ),
+                const Divider(height: 1),
+                _ChannelToggle(
+                  channel: NotificationChannelType.notas,
+                  controller: notif,
+                ),
+                const Divider(height: 1),
+                _ChannelToggle(
+                  channel: NotificationChannelType.recordatorios,
+                  controller: notif,
+                ),
+                const Divider(height: 1),
+                _ChannelToggle(
+                  channel: NotificationChannelType.tareas,
+                  controller: notif,
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.refresh),
+                  title: const Text('Reprogramar ahora'),
+                  subtitle: Text(_lastNotifLabel(notif)),
+                  trailing: notif.reprogramming
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : null,
+                  onTap: notif.reprogramming ? null : notif.reprogram,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 24),
           const _SectionHeader(title: 'Aplicación'),
           const Card(
             margin: EdgeInsets.zero,
@@ -248,6 +351,30 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _ChannelToggle extends StatelessWidget {
+  final NotificationChannelType channel;
+  final NotificationController controller;
+  const _ChannelToggle({required this.channel, required this.controller});
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<bool>(
+      future: controller.channelEnabled(channel),
+      builder: (ctx, snap) {
+        final enabled = snap.data ?? true;
+        return SwitchListTile(
+          title: Text(channel.label),
+          subtitle: Text(channel.description),
+          value: enabled,
+          onChanged: snap.hasData
+              ? (v) => controller.setChannelEnabled(channel, v)
+              : null,
+        );
+      },
     );
   }
 }

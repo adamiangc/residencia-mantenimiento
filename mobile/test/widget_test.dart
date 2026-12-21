@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:residencia_mobile/app/app.dart';
+import 'package:residencia_mobile/core/notifications/notification_service.dart';
 import 'package:residencia_mobile/data/auth/auth_repository.dart';
 import 'package:residencia_mobile/data/auth/auth_service.dart';
 
@@ -18,7 +19,10 @@ void main() {
     final auth = AuthService(repository: _FakeAuthRepository());
     await auth.restoreSession();
 
-    await tester.pumpWidget(ResidenciaApp(authService: auth));
+    await tester.pumpWidget(ResidenciaApp(
+      authService: auth,
+      notificationService: NoOpNotificationService(),
+    ));
     await tester.pumpAndSettle();
 
     expect(find.text('Usuario'), findsOneWidget);
