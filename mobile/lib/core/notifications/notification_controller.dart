@@ -6,6 +6,7 @@ import '../../data/auth/auth_service.dart';
 import '../../data/maintenance/maintenance_api.dart';
 import '../../data/notas/nota_api.dart';
 import '../../data/recordatorios/recordatorio_api.dart';
+import '../avisos/aviso_controller.dart';
 import 'notification_service.dart';
 
 class NotificationController extends ChangeNotifier {
@@ -36,11 +37,11 @@ class NotificationController extends ChangeNotifier {
     required MaintenanceApi maintenanceApi,
     required NotaApi notaApi,
     required RecordatorioApi recordatorioApi,
-  }) : _auth = auth,
-       _service = service,
-       _maintenanceApi = maintenanceApi,
-       _notaApi = notaApi,
-       _recordatorioApi = recordatorioApi {
+  })  : _auth = auth,
+        _service = service,
+        _maintenanceApi = maintenanceApi,
+        _notaApi = notaApi,
+        _recordatorioApi = recordatorioApi {
     _wasAuthenticated = auth.isAuthenticated;
     _auth.addListener(_onAuthChanged);
   }
@@ -67,17 +68,13 @@ class NotificationController extends ChangeNotifier {
     }
   }
 
-  // ------- Prefs
-
   Future<bool> channelEnabled(NotificationChannelType ch) async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getBool('$_kPrefChannelPrefix${ch.id}') ?? true;
   }
 
   Future<void> setChannelEnabled(
-    NotificationChannelType ch,
-    bool enabled,
-  ) async {
+      NotificationChannelType ch, bool enabled) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('$_kPrefChannelPrefix${ch.id}', enabled);
     notifyListeners();
@@ -90,8 +87,6 @@ class NotificationController extends ChangeNotifier {
     _lastReprogramAt = iso == null ? null : DateTime.tryParse(iso);
     notifyListeners();
   }
-
-  // ------- API pública
 
   Future<void> maybeReprogramOnStart() async {
     await loadLastReprogramAt();
@@ -119,6 +114,23 @@ class NotificationController extends ChangeNotifier {
     notifyListeners();
     try {
       await _service.cancelAll();
+
+      // 7.11: pausa global desde AvisoController → no programar nada
+      final prefs = await SharedPreferences.getInstance();
+      final pausedIso = prefs.getString(AvisoController.kPrefPausedUntil);
+      if (pausedIso != null) {
+        final paused = DateTime.tryParse(pausedIso);
+        if (paused != null && paused.isAfter(DateTime.now())) {
+          _activeCount = 0;
+          _lastReprogramAt = DateTime.now();
+          await prefs.setString(
+              _kPrefLastReprogram, _lastReprogramAt!.toIso8601String());
+          _reprogramming = false;
+          notifyListeners();
+          return;
+        }
+      }
+
       final now = DateTime.now();
       var count = 0;
 
@@ -134,8 +146,8 @@ class NotificationController extends ChangeNotifier {
 
       _activeCount = count;
       _lastReprogramAt = now;
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_kPrefLastReprogram, now.toIso8601String());
+      await prefs.setString(
+          _kPrefLastReprogram, now.toIso8601String());
     } catch (e) {
       _lastError = e.toString();
     } finally {
@@ -144,21 +156,14 @@ class NotificationController extends ChangeNotifier {
     }
   }
 
-  // ------- Helpers
-
   Future<int> _scheduleRecordatorios(DateTime now) async {
     final res = await _recordatorioApi.list(activo: true, pageSize: 200);
     var count = 0;
     for (final r in res.items) {
       final date = _parseDate(r.fecha);
       if (date == null) continue;
-      final when = DateTime(
-        date.year,
-        date.month,
-        date.day,
-        9,
-        0,
-      ).subtract(const Duration(days: 1));
+      final when = DateTime(date.year, date.month, date.day, 9, 0)
+          .subtract(const Duration(days: 1));
       final effectiveWhen = _applyPause(when, _parseDate(r.pausadoHasta));
       if (!effectiveWhen.isAfter(now)) continue;
       await _service.schedule(
@@ -175,11 +180,8 @@ class NotificationController extends ChangeNotifier {
   }
 
   Future<int> _scheduleNotas(DateTime now) async {
-    final res = await _notaApi.list(
-      completada: false,
-      prioridad: 'alta',
-      pageSize: 200,
-    );
+    final res =
+        await _notaApi.list(completada: false, prioridad: 'alta', pageSize: 200);
     var count = 0;
     for (final n in res.items) {
       final date = _parseDate(n.fecha);
@@ -204,19 +206,15 @@ class NotificationController extends ChangeNotifier {
   }
 
   Future<int> _scheduleTareas(DateTime now) async {
-    final res = await _maintenanceApi.list(estado: 'Pendiente', pageSize: 200);
+    final res =
+        await _maintenanceApi.list(estado: 'Pendiente', pageSize: 200);
     var count = 0;
     for (final m in res.items) {
       if (!m.urgente) continue;
       final date = _parseDate(m.fechaProgramada);
       if (date == null) continue;
-      final when = DateTime(
-        date.year,
-        date.month,
-        date.day,
-        9,
-        0,
-      ).subtract(const Duration(days: 1));
+      final when = DateTime(date.year, date.month, date.day, 9, 0)
+          .subtract(const Duration(days: 1));
       final effectiveWhen = _applyPause(when, _parseDate(m.pausadoHasta));
       if (!effectiveWhen.isAfter(now)) continue;
       await _service.schedule(

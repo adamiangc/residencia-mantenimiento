@@ -2,12 +2,14 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/avisos/aviso_controller.dart';
 import '../../data/auth/auth_service.dart';
 import '../../data/dashboard/dashboard_api.dart';
 import '../../data/dashboard/dashboard_models.dart';
 import '../../data/sync/sync_controller.dart';
 import '../../shared/widgets/async_view.dart';
 import '../../shared/widgets/sync_progress_dialog.dart';
+import 'widgets/aviso_banner.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -32,20 +34,20 @@ class _HomeScreenState extends State<HomeScreen> {
       _loading = true;
       _error = null;
     });
+    // Avisos: en paralelo, sin bloquear el dashboard si fallan.
+    if (mounted) {
+      context.read<AvisoController>().load().catchError((_) {});
+    }
     try {
       final api = context.read<DashboardApi>();
       final data = await api.fetch();
-      if (!mounted) {
-        return;
-      }
+      if (!mounted) return;
       setState(() {
         _data = data;
         _loading = false;
       });
     } catch (e) {
-      if (!mounted) {
-        return;
-      }
+      if (!mounted) return;
       setState(() {
         _error = e;
         _loading = false;
@@ -66,21 +68,17 @@ class _HomeScreenState extends State<HomeScreen> {
     Navigator.of(context, rootNavigator: true).pop();
     final messenger = ScaffoldMessenger.of(context);
     if (result != null) {
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            'Sincronizado · ${result.appliedServerChanges} cambios servidor · '
-            '${result.pushedChanges} enviados · ${result.conflicts} conflictos',
-          ),
+      messenger.showSnackBar(SnackBar(
+        content: Text(
+          'Sincronizado · ${result.appliedServerChanges} cambios servidor · '
+          '${result.pushedChanges} enviados · ${result.conflicts} conflictos',
         ),
-      );
+      ));
     } else {
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text('No se pudo sincronizar: ${ctrl.lastError ?? "error"}'),
-          backgroundColor: Theme.of(context).colorScheme.error,
-        ),
-      );
+      messenger.showSnackBar(SnackBar(
+        content: Text('No se pudo sincronizar: ${ctrl.lastError ?? "error"}'),
+        backgroundColor: Theme.of(context).colorScheme.error,
+      ));
     }
   }
 
@@ -111,13 +109,20 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
       ),
-      body: AsyncView<DashboardData>(
-        loading: _loading,
-        error: _error,
-        data: _data,
-        onRefresh: _load,
-        onRetry: _load,
-        builder: (data) => _DashboardContent(nombre: nombre, data: data),
+      body: Column(
+        children: [
+          const AvisoBanner(),
+          Expanded(
+            child: AsyncView<DashboardData>(
+              loading: _loading,
+              error: _error,
+              data: _data,
+              onRefresh: _load,
+              onRetry: _load,
+              builder: (data) => _DashboardContent(nombre: nombre, data: data),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -141,16 +146,14 @@ class _DashboardContent extends StatelessWidget {
       children: [
         Text(
           nombre.isEmpty ? 'Hola' : 'Hola, $nombre',
-          style: theme.textTheme.headlineSmall?.copyWith(
-            fontWeight: FontWeight.w600,
-          ),
+          style: theme.textTheme.headlineSmall
+              ?.copyWith(fontWeight: FontWeight.w600),
         ),
         const SizedBox(height: 4),
         Text(
           _fechaBonita(DateTime.now()),
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
+          style: theme.textTheme.bodySmall
+              ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
         ),
         const SizedBox(height: 20),
 
@@ -370,9 +373,8 @@ class _DashboardContent extends StatelessWidget {
                 title: const Text('Registros del mes'),
                 trailing: Text(
                   '${ppcl.totalRegistros}',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
+                  style: theme.textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w600),
                 ),
               ),
               if (ppcl.porTabla.isNotEmpty) ...[
@@ -405,9 +407,8 @@ class _DashboardContent extends StatelessWidget {
         Center(
           child: Text(
             'Actualizado: ${_horaBonita(data.generadoUtc)}',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
+            style: theme.textTheme.bodySmall
+                ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
           ),
         ),
         const SizedBox(height: 16),
@@ -516,17 +517,14 @@ class _MetricCard extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               '$value',
-              style: theme.textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.w700,
-                color: color,
-              ),
+              style: theme.textTheme.headlineSmall
+                  ?.copyWith(fontWeight: FontWeight.w700, color: color),
             ),
             const SizedBox(height: 2),
             Text(
               label,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+              style: theme.textTheme.bodySmall
+                  ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),
@@ -666,9 +664,8 @@ class _EmptyTile extends StatelessWidget {
             const SizedBox(width: 12),
             Text(
               text,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+              style: theme.textTheme.bodyMedium
+                  ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
             ),
           ],
         ),

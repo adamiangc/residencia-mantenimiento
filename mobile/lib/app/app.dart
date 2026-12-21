@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../core/avisos/aviso_controller.dart';
 import '../core/http/api_client.dart';
 import '../core/notifications/notification_controller.dart';
 import '../core/notifications/notification_service.dart';
@@ -43,6 +44,7 @@ class _ResidenciaAppState extends State<ResidenciaApp> {
   late final MaintenanceApi _maintenanceApi = MaintenanceApi(_api);
   late final NotaApi _notaApi = NotaApi(_api);
   late final RecordatorioApi _recordatorioApi = RecordatorioApi(_api);
+  late final InventoryApi _inventoryApi = InventoryApi(_api);
 
   late final SyncService _syncService = SyncService(
     client: SyncClient(http: _api),
@@ -62,12 +64,20 @@ class _ResidenciaAppState extends State<ResidenciaApp> {
     recordatorioApi: _recordatorioApi,
   );
 
+  late final AvisoController _avisoController = AvisoController(
+    auth: widget.authService,
+    maintenanceApi: _maintenanceApi,
+    notaApi: _notaApi,
+    recordatorioApi: _recordatorioApi,
+    inventoryApi: _inventoryApi,
+    onPauseChanged: () => _notifController.reprogram(),
+  );
+
   @override
   void initState() {
     super.initState();
     _syncController.loadLastSyncAt();
     _notifController.loadLastReprogramAt();
-    // Al abrir la app, si hay sesión y han pasado >30 min, reprograma.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _notifController.maybeReprogramOnStart();
     });
@@ -75,6 +85,7 @@ class _ResidenciaAppState extends State<ResidenciaApp> {
 
   @override
   void dispose() {
+    _avisoController.dispose();
     _notifController.dispose();
     _syncController.dispose();
     _api.close();
@@ -92,7 +103,7 @@ class _ResidenciaAppState extends State<ResidenciaApp> {
         Provider<DashboardApi>(create: (_) => DashboardApi(_api)),
         Provider<MaintenanceApi>.value(value: _maintenanceApi),
         Provider<UbicacionApi>(create: (_) => UbicacionApi(_api)),
-        Provider<InventoryApi>(create: (_) => InventoryApi(_api)),
+        Provider<InventoryApi>.value(value: _inventoryApi),
         Provider<RecordatorioApi>.value(value: _recordatorioApi),
         Provider<NotaApi>.value(value: _notaApi),
         Provider<PpclApi>(create: (_) => PpclApi(_api)),
@@ -100,6 +111,8 @@ class _ResidenciaAppState extends State<ResidenciaApp> {
         ChangeNotifierProvider<SyncController>.value(value: _syncController),
         ChangeNotifierProvider<NotificationController>.value(
             value: _notifController),
+        ChangeNotifierProvider<AvisoController>.value(
+            value: _avisoController),
       ],
       child: MaterialApp.router(
         title: 'Residencia VDN',
