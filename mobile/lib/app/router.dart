@@ -8,7 +8,7 @@ import '../features/home/home_screen.dart';
 import '../features/inventory/inventory_screen.dart';
 import '../features/maintenance/maintenance_detail_screen.dart';
 import '../features/maintenance/maintenance_form_screen.dart';
-import '../features/maintenance/maintenance_list_screen.dart';
+import '../features/maintenance/maintenance_tablet_layout.dart';
 import '../features/notas/nota_form_screen.dart';
 import '../features/notas/notas_screen.dart';
 import '../features/ppcl/ppcl_form_screen.dart';
@@ -60,7 +60,7 @@ GoRouter createRouter(AuthService auth) {
           GoRoute(
             path: '/maintenance',
             name: 'maintenance',
-            builder: (_, _) => const MaintenanceListScreen(),
+            builder: (_, _) => const MaintenanceTabletLayout(),
           ),
           GoRoute(
             path: '/maintenance/new',

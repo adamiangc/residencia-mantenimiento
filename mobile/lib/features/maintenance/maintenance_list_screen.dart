@@ -6,7 +6,12 @@ import '../../data/maintenance/maintenance_api.dart';
 import '../../data/maintenance/maintenance_models.dart';
 
 class MaintenanceListScreen extends StatefulWidget {
-  const MaintenanceListScreen({super.key});
+  /// Si se pasa, cuando el usuario toca una card llama a este callback
+  /// en lugar de navegar a `/maintenance/:uuid`. Lo usa el layout tablet
+  /// (MasterDetail).
+  final void Function(String uuid)? onSelectItem;
+
+  const MaintenanceListScreen({super.key, this.onSelectItem});
 
   @override
   State<MaintenanceListScreen> createState() => _MaintenanceListScreenState();
@@ -88,6 +93,10 @@ class _MaintenanceListScreenState extends State<MaintenanceListScreen> {
   }
 
   Future<void> _openDetail(MantenimientoDto item) async {
+    if (widget.onSelectItem != null) {
+      widget.onSelectItem!(item.uuid);
+      return;
+    }
     await context.push('/maintenance/${item.uuid}');
     if (mounted) _loadFirst();
   }
