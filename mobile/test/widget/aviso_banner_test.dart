@@ -38,12 +38,9 @@ class _FakeNotaApi implements NotaApi {
     bool? completada,
     String? prioridad,
     String? ubicacionUuid,
-  }) async => PagedResult(
-    items: items,
-    page: 1,
-    pageSize: pageSize,
-    total: items.length,
-  );
+  }) async =>
+      PagedResult(
+          items: items, page: 1, pageSize: pageSize, total: items.length);
   @override
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }
@@ -97,18 +94,18 @@ class _EmptyInvApi implements InventoryApi {
 }
 
 NotaDto _nota(String uuid) => NotaDto(
-  uuid: uuid,
-  titulo: 'Nota $uuid',
-  descripcion: null,
-  fecha: null,
-  hora: null,
-  prioridad: 'alta',
-  ubicacionUuid: null,
-  completada: false,
-  pausadoHasta: null,
-  fechaCreacion: '2026-12-01T00:00:00Z',
-  fechaModificacion: '2026-12-01T00:00:00Z',
-);
+      uuid: uuid,
+      titulo: 'Nota $uuid',
+      descripcion: null,
+      fecha: null,
+      hora: null,
+      prioridad: 'alta',
+      ubicacionUuid: null,
+      completada: false,
+      pausadoHasta: null,
+      fechaCreacion: '2026-12-01T00:00:00Z',
+      fechaModificacion: '2026-12-01T00:00:00Z',
+    );
 
 AvisoController _buildController({List<NotaDto> notas = const []}) {
   return AvisoController(
@@ -145,9 +142,7 @@ void main() {
     expect(find.textContaining('Avisos pausados'), findsNothing);
   });
 
-  testWidgets('con avisos muestra el banner con contador total', (
-    tester,
-  ) async {
+  testWidgets('con avisos muestra el banner con contador total', (tester) async {
     final ctrl = _buildController(notas: [_nota('a'), _nota('b')]);
     await ctrl.load();
 
@@ -172,9 +167,8 @@ void main() {
     expect(find.textContaining('Avisos pendientes'), findsNothing);
   });
 
-  testWidgets('pausar 30m oculta banner y muestra "pausados hasta"', (
-    tester,
-  ) async {
+  testWidgets('pausar 30m oculta banner y muestra "pausados hasta"',
+      (tester) async {
     final ctrl = _buildController(notas: [_nota('a')]);
     await ctrl.load();
 
@@ -189,9 +183,8 @@ void main() {
     expect(find.text('Reactivar'), findsOneWidget);
   });
 
-  testWidgets('botón Reactivar quita la pausa y vuelve a mostrar el banner', (
-    tester,
-  ) async {
+  testWidgets('botón Reactivar quita la pausa y vuelve a mostrar el banner',
+      (tester) async {
     final ctrl = _buildController(notas: [_nota('a')]);
     await ctrl.load();
     await ctrl.pause30min();
@@ -207,17 +200,14 @@ void main() {
     expect(find.textContaining('Avisos pendientes'), findsOneWidget);
   });
 
-  testWidgets(
-    'con pausa hasta mañana muestra la hora 07:00 del día siguiente',
-    (tester) async {
-      final ctrl = _buildController(notas: [_nota('a')]);
-      await ctrl.load();
-      await ctrl.pauseUntilTomorrow();
+  testWidgets('pausa hasta mañana muestra la hora 07:00', (tester) async {
+    final ctrl = _buildController(notas: [_nota('a')]);
+    await ctrl.load();
+    await ctrl.pauseUntilTomorrow();
 
-      await tester.pumpWidget(_wrap(ctrl));
-      await tester.pumpAndSettle();
+    await tester.pumpWidget(_wrap(ctrl));
+    await tester.pumpAndSettle();
 
-      expect(find.textContaining('07:00'), findsOneWidget);
-    },
-  );
+    expect(find.textContaining('07:00'), findsOneWidget);
+  });
 }
