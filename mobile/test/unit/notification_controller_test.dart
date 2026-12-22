@@ -388,4 +388,42 @@ void main() {
     expect(svc.scheduled, isEmpty);
     expect(svc.cancelAllCalls, greaterThanOrEqualTo(2));
   });
+  test('pausa global activa → reprogram no programa nada', () async {
+    // Simula que AvisoController ha guardado una pausa futura
+    final pausedUntil = DateTime.now().add(const Duration(hours: 2));
+    SharedPreferences.setMockInitialValues({
+      'notif_global_paused_until': pausedUntil.toIso8601String(),
+    });
+
+    final svc = _FakeNotificationService();
+    final recs = _FakeRecordatorioApi()
+      ..items = [_rec('r-1', fecha: fechaFutura)];
+    final notas = _FakeNotaApi()
+      ..items = [_nota('n-1', fecha: fechaFutura, hora: '10:00')];
+    final ctrl = buildController(service: svc, recs: recs, notas: notas);
+
+    await ctrl.reprogram();
+
+    // cancelAll se llama para limpiar, pero no se programa nada nuevo
+    expect(svc.scheduled, isEmpty);
+    expect(ctrl.activeCount, 0);
+  });
+
+  test('pausa global expirada → reprogram programa normal', () async {
+    // Pausa en el pasado → debe ignorarse
+    final pastPaused = DateTime.now().subtract(const Duration(hours: 1));
+    SharedPreferences.setMockInitialValues({
+      'notif_global_paused_until': pastPaused.toIso8601String(),
+    });
+
+    final svc = _FakeNotificationService();
+    final recs = _FakeRecordatorioApi()
+      ..items = [_rec('r-1', fecha: fechaFutura)];
+    final ctrl = buildController(service: svc, recs: recs);
+
+    await ctrl.reprogram();
+
+    expect(svc.scheduled, hasLength(1));
+    expect(ctrl.activeCount, 1);
+  });
 }
