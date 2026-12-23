@@ -9,9 +9,6 @@ import '../../shared/widgets/async_view.dart';
 
 class MaintenanceDetailScreen extends StatefulWidget {
   final String uuid;
-
-  /// `true` cuando se muestra embebido en la columna derecha de tablet
-  /// (sin Scaffold ni AppBar propios).
   final bool embedded;
 
   const MaintenanceDetailScreen({
@@ -229,51 +226,53 @@ class _MaintenanceDetailScreenState extends State<MaintenanceDetailScreen> {
     required bool mostrarAcciones,
   }) {
     final theme = Theme.of(context);
-    return Column(
-      children: [
-        // Header compacto
-        Material(
-          color: theme.colorScheme.surfaceContainerLow,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    _data?.descripcion ?? 'Detalle',
-                    style: theme.textTheme.titleMedium
-                        ?.copyWith(fontWeight: FontWeight.w600),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
+    return Material(
+      color: theme.colorScheme.surface,
+      child: Column(
+        children: [
+          Material(
+            color: theme.colorScheme.surfaceContainerLow,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      _data?.descripcion ?? 'Detalle',
+                      style: theme.textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w600),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
-                ),
-                if (puedeActuar && activo && _data != null)
+                  if (puedeActuar && activo && _data != null)
+                    IconButton(
+                      tooltip: 'Editar',
+                      onPressed: _actionLoading ? null : _editar,
+                      icon: const Icon(Icons.edit_outlined),
+                    ),
                   IconButton(
-                    tooltip: 'Editar',
-                    onPressed: _actionLoading ? null : _editar,
-                    icon: const Icon(Icons.edit_outlined),
+                    tooltip: 'Recargar',
+                    onPressed: _loading || _actionLoading ? null : _load,
+                    icon: const Icon(Icons.refresh),
                   ),
-                IconButton(
-                  tooltip: 'Recargar',
-                  onPressed: _loading || _actionLoading ? null : _load,
-                  icon: const Icon(Icons.refresh),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
-        ),
-        const Divider(height: 1),
-        Expanded(
-          child: AsyncView<MantenimientoDto>(
-            loading: _loading,
-            error: _error,
-            data: _data,
-            onRetry: _load,
-            builder: (data) => _DetailContent(item: data),
+          const Divider(height: 1),
+          Expanded(
+            child: AsyncView<MantenimientoDto>(
+              loading: _loading,
+              error: _error,
+              data: _data,
+              onRetry: _load,
+              builder: (data) => _DetailContent(item: data),
+            ),
           ),
-        ),
-        if (mostrarAcciones) _buildActionBar(context),
-      ],
+          if (mostrarAcciones) _buildActionBar(context),
+        ],
+      ),
     );
   }
 

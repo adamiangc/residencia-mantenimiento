@@ -6,7 +6,16 @@ import '../../data/notas/nota_api.dart';
 import '../../data/notas/nota_models.dart';
 
 class NotasScreen extends StatefulWidget {
-  const NotasScreen({super.key});
+  final void Function(String uuid)? onSelectItem;
+  final VoidCallback? onCreatePressed;
+  final int refreshTrigger;
+
+  const NotasScreen({
+    super.key,
+    this.onSelectItem,
+    this.onCreatePressed,
+    this.refreshTrigger = 0,
+  });
 
   @override
   State<NotasScreen> createState() => _NotasScreenState();
@@ -44,6 +53,14 @@ class _NotasScreenState extends State<NotasScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadFirst());
   }
 
+  @override
+  void didUpdateWidget(covariant NotasScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.refreshTrigger != widget.refreshTrigger) {
+      _loadFirst();
+    }
+  }
+
   Future<void> _loadFirst() async {
     if (!mounted) return;
     setState(() {
@@ -60,9 +77,7 @@ class _NotasScreenState extends State<NotasScreen> {
     if (_loadingMore || !_hasMore) return;
     setState(() => _loadingMore = true);
     await _loadPage(_page + 1);
-    if (mounted) {
-      setState(() => _loadingMore = false);
-    }
+    if (mounted) setState(() => _loadingMore = false);
   }
 
   Future<void> _loadPage(int page) async {
@@ -105,11 +120,19 @@ class _NotasScreenState extends State<NotasScreen> {
   }
 
   Future<void> _openCreate() async {
+    if (widget.onCreatePressed != null) {
+      widget.onCreatePressed!();
+      return;
+    }
     await context.push('/notas/new');
     if (mounted) _loadFirst();
   }
 
   Future<void> _openEdit(NotaDto item) async {
+    if (widget.onSelectItem != null) {
+      widget.onSelectItem!(item.uuid);
+      return;
+    }
     await context.push('/notas/${item.uuid}/edit');
     if (mounted) _loadFirst();
   }
@@ -370,8 +393,7 @@ class _NotaCard extends StatelessWidget {
                   ),
                 ),
               ],
-              if (fechaHora.isNotEmpty ||
-                  item.pausadoHasta != null) ...[
+              if (fechaHora.isNotEmpty || item.pausadoHasta != null) ...[
                 const SizedBox(height: 8),
                 Padding(
                   padding: const EdgeInsets.only(left: 32),

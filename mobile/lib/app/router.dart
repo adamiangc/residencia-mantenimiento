@@ -10,7 +10,7 @@ import '../features/maintenance/maintenance_detail_screen.dart';
 import '../features/maintenance/maintenance_form_screen.dart';
 import '../features/maintenance/maintenance_tablet_layout.dart';
 import '../features/notas/nota_form_screen.dart';
-import '../features/notas/notas_screen.dart';
+import '../features/notas/notas_tablet_layout.dart';
 import '../features/ppcl/ppcl_form_screen.dart';
 import '../features/ppcl/ppcl_screen.dart';
 import '../features/recordatorios/recordatorios_screen.dart';
@@ -87,7 +87,7 @@ GoRouter createRouter(AuthService auth) {
           GoRoute(
             path: '/notas',
             name: 'notas',
-            builder: (_, _) => const NotasScreen(),
+            builder: (_, _) => const NotasTabletLayout(),
           ),
           GoRoute(
             path: '/notas/new',
