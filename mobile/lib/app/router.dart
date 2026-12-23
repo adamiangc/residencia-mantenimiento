@@ -12,7 +12,7 @@ import '../features/maintenance/maintenance_tablet_layout.dart';
 import '../features/notas/nota_form_screen.dart';
 import '../features/notas/notas_tablet_layout.dart';
 import '../features/ppcl/ppcl_form_screen.dart';
-import '../features/ppcl/ppcl_screen.dart';
+import '../features/ppcl/ppcl_tablet_layout.dart';
 import '../features/recordatorios/recordatorios_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/shell/app_shell.dart';
@@ -108,7 +108,7 @@ GoRouter createRouter(AuthService auth) {
           GoRoute(
             path: '/ppcl',
             name: 'ppcl',
-            builder: (_, _) => const PpclScreen(),
+            builder: (_, _) => const PpclTabletLayout(),
           ),
           GoRoute(
             path: '/ppcl/:slug/new',

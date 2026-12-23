@@ -12,7 +12,20 @@ import '../../data/ppcl/ppcl_models.dart';
 import 'ppcl_chuleta_pdf.dart';
 
 class PpclScreen extends StatefulWidget {
-  const PpclScreen({super.key});
+  final bool embedded;
+  final void Function(String slug, PpclRecordDto item)? onSelectRecord;
+  final void Function(String slug)? onCreatePressed;
+  final void Function(String slug)? onSlugChanged;
+  final int refreshTrigger;
+
+  const PpclScreen({
+    super.key,
+    this.embedded = false,
+    this.onSelectRecord,
+    this.onCreatePressed,
+    this.onSlugChanged,
+    this.refreshTrigger = 0,
+  });
 
   @override
   State<PpclScreen> createState() => _PpclScreenState();
@@ -34,9 +47,34 @@ class _PpclScreenState extends State<PpclScreen>
       '${_mes.month.toString().padLeft(2, '0')}';
 
   @override
+  void initState() {
+    super.initState();
+    _tabController.addListener(_onTabChanged);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      widget.onSlugChanged?.call(ppclTablas[_tabController.index].slug);
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant PpclScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.refreshTrigger != widget.refreshTrigger) {
+      setState(() => _reloadKey++);
+    }
+  }
+
+  @override
   void dispose() {
+    _tabController.removeListener(_onTabChanged);
     _tabController.dispose();
     super.dispose();
+  }
+
+  void _onTabChanged() {
+    if (!_tabController.indexIsChanging) {
+      if (mounted) setState(() {});
+      widget.onSlugChanged?.call(ppclTablas[_tabController.index].slug);
+    }
   }
 
   void _shiftMes(int delta) {
@@ -54,6 +92,10 @@ class _PpclScreenState extends State<PpclScreen>
 
   Future<void> _openCreate() async {
     final slug = ppclTablas[_tabController.index].slug;
+    if (widget.onCreatePressed != null) {
+      widget.onCreatePressed!(slug);
+      return;
+    }
     final r = await context.push<bool>('/ppcl/$slug/new');
     if (r == true && mounted) {
       setState(() => _reloadKey++);
@@ -61,6 +103,10 @@ class _PpclScreenState extends State<PpclScreen>
   }
 
   Future<void> _openEdit(String slug, PpclRecordDto item) async {
+    if (widget.onSelectRecord != null) {
+      widget.onSelectRecord!(slug, item);
+      return;
+    }
     final r = await context.push<bool>('/ppcl/$slug/${item.uuid}/edit');
     if (r == true && mounted) {
       setState(() => _reloadKey++);
@@ -104,7 +150,7 @@ $jsonBody
     } catch (e) {
       if (!mounted) return;
       setState(() => _exporting = false);
-      ScaffoldMessenger.of(context).showSnackBar(
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
         SnackBar(content: Text('No se pudo exportar: $e')),
       );
     }
@@ -135,7 +181,7 @@ $jsonBody
               if (!ctx.mounted) return;
               Navigator.pop(ctx);
               if (!mounted) return;
-              ScaffoldMessenger.of(context).showSnackBar(
+              ScaffoldMessenger.maybeOf(context)?.showSnackBar(
                 const SnackBar(content: Text('Copiado al portapapeles')),
               );
             },
@@ -154,7 +200,6 @@ $jsonBody
       final api = context.read<PpclApi>();
       final agg = await api.getMes(_mesSlug);
 
-      // Ordenar por el orden de ppclTablas.
       final data = <(String, List<PpclRecordDto>)>[];
       for (final t in ppclTablas) {
         final list = agg.porTabla[t.entidad] ?? const <PpclRecordDto>[];
@@ -172,93 +217,79 @@ $jsonBody
     } catch (e) {
       if (!mounted) return;
       setState(() => _printing = false);
-      ScaffoldMessenger.of(context).showSnackBar(
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
         SnackBar(content: Text('No se pudo generar el PDF: $e')),
       );
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
+  List<Widget> _appBarActions() => [
+        IconButton(
+          tooltip: 'Mes actual',
+          onPressed: _goToday,
+          icon: const Icon(Icons.today),
+        ),
+        IconButton(
+          tooltip: 'Chuleta PDF',
+          onPressed: _printing ? null : _openChuleta,
+          icon: _printing
+              ? const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.picture_as_pdf_outlined),
+        ),
+        IconButton(
+          tooltip: 'Exportar mes (TXT)',
+          onPressed: _exporting ? null : _exportMonth,
+          icon: _exporting
+              ? const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.file_download_outlined),
+        ),
+      ];
+
+  Widget _buildMesRow({required bool withActions}) {
     final theme = Theme.of(context);
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('PPCL'),
-        actions: [
-          IconButton(
-            tooltip: 'Mes actual',
-            onPressed: _goToday,
-            icon: const Icon(Icons.today),
-          ),
-          IconButton(
-            tooltip: 'Chuleta PDF',
-            onPressed: _printing ? null : _openChuleta,
-            icon: _printing
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.picture_as_pdf_outlined),
-          ),
-          IconButton(
-            tooltip: 'Exportar mes (TXT)',
-            onPressed: _exporting ? null : _exportMonth,
-            icon: _exporting
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.file_download_outlined),
-          ),
-        ],
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(104),
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: Row(
-                  children: [
-                    IconButton(
-                      tooltip: 'Mes anterior',
-                      onPressed: () => _shiftMes(-1),
-                      icon: const Icon(Icons.chevron_left),
-                    ),
-                    Expanded(
-                      child: Text(
-                        _monthLabel(_mes),
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.titleMedium
-                            ?.copyWith(fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'Mes siguiente',
-                      onPressed: () => _shiftMes(1),
-                      icon: const Icon(Icons.chevron_right),
-                    ),
-                  ],
-                ),
-              ),
-              TabBar(
-                controller: _tabController,
-                isScrollable: true,
-                tabs: [
-                  for (final t in ppclTablas) Tab(text: t.label),
-                ],
-              ),
-            ],
+    return Row(
+      children: [
+        IconButton(
+          tooltip: 'Mes anterior',
+          onPressed: () => _shiftMes(-1),
+          icon: const Icon(Icons.chevron_left),
+        ),
+        Expanded(
+          child: Text(
+            _monthLabel(_mes),
+            textAlign: TextAlign.center,
+            style: theme.textTheme.titleMedium
+                ?.copyWith(fontWeight: FontWeight.w600),
+            overflow: TextOverflow.ellipsis,
           ),
         ),
-      ),
-      floatingActionButton: FloatingActionButton(
-        tooltip: 'Nuevo registro',
-        onPressed: _openCreate,
-        child: const Icon(Icons.add),
-      ),
-      body: TabBarView(
+        IconButton(
+          tooltip: 'Mes siguiente',
+          onPressed: () => _shiftMes(1),
+          icon: const Icon(Icons.chevron_right),
+        ),
+        if (withActions) ..._appBarActions(),
+      ],
+    );
+  }
+
+  Widget _buildTabs() => TabBar(
+        controller: _tabController,
+        isScrollable: true,
+        tabs: [
+          for (final t in ppclTablas) Tab(text: t.label),
+        ],
+      );
+
+  Widget _buildTabBarView() => TabBarView(
         controller: _tabController,
         children: [
           for (final t in ppclTablas)
@@ -269,7 +300,66 @@ $jsonBody
               onTapRecord: (item) => _openEdit(t.slug, item),
             ),
         ],
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.embedded) {
+      final slug = ppclTablas[_tabController.index].slug;
+      return Material(
+        child: Stack(
+          children: [
+            Column(
+              children: [
+                _buildMesRow(withActions: true),
+                _buildTabs(),
+                Expanded(
+                  child: _PpclTabContent(
+                    key: ValueKey(
+                        '$slug-$_mesSlug-$_reloadKey-${widget.refreshTrigger}'),
+                    slug: slug,
+                    mes: _mesSlug,
+                    onTapRecord: (item) => _openEdit(slug, item),
+                  ),
+                ),
+              ],
+            ),
+            if (widget.onCreatePressed != null)
+              Positioned(
+                right: 16,
+                bottom: 16,
+                child: FloatingActionButton(
+                  tooltip: 'Nuevo registro',
+                  heroTag: 'ppcl-master-fab',
+                  onPressed: _openCreate,
+                  child: const Icon(Icons.add),
+                ),
+              ),
+          ],
+        ),
+      );
+    }
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('PPCL'),
+        actions: _appBarActions(),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(104),
+          child: Column(
+            children: [
+              _buildMesRow(withActions: false),
+              _buildTabs(),
+            ],
+          ),
+        ),
       ),
+      floatingActionButton: FloatingActionButton(
+        tooltip: 'Nuevo registro',
+        onPressed: _openCreate,
+        child: const Icon(Icons.add),
+      ),
+      body: _buildTabBarView(),
     );
   }
 

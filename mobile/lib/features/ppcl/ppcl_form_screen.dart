@@ -13,7 +13,18 @@ import '../../data/puntos_muestreo/punto_muestreo_models.dart';
 class PpclFormScreen extends StatefulWidget {
   final String slug;
   final String? uuid;
-  const PpclFormScreen({super.key, required this.slug, this.uuid});
+  final bool embedded;
+  final VoidCallback? onSaved;
+  final VoidCallback? onCancel;
+
+  const PpclFormScreen({
+    super.key,
+    required this.slug,
+    this.uuid,
+    this.embedded = false,
+    this.onSaved,
+    this.onCancel,
+  });
 
   @override
   State<PpclFormScreen> createState() => _PpclFormScreenState();
@@ -36,7 +47,6 @@ class _PpclFormScreenState extends State<PpclFormScreen> {
   Timer? _autoSaveTimer;
   String? _submitError;
 
-  /// Puntos de muestreo cargados si algún field es dropdown con ese catálogo.
   List<PuntoMuestreoDto>? _puntosMuestreo;
   Object? _puntosError;
 
@@ -215,7 +225,11 @@ class _PpclFormScreenState extends State<PpclFormScreen> {
         await api.create(widget.slug, payload);
       }
       if (!mounted) return;
-      context.pop(true);
+      if (widget.embedded && widget.onSaved != null) {
+        widget.onSaved!();
+      } else {
+        context.pop(true);
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -223,26 +237,6 @@ class _PpclFormScreenState extends State<PpclFormScreen> {
         _submitError = e.toString();
       });
     }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final title = _isEdit ? 'Editar registro' : 'Nuevo registro';
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(title),
-        actions: [
-          if (_isEdit)
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: _saveIndicator(),
-            ),
-        ],
-      ),
-      body: _buildBody(),
-      bottomNavigationBar:
-          (_loading || _error != null) ? null : _buildBottomBar(),
-    );
   }
 
   Widget _saveIndicator() {
@@ -279,6 +273,66 @@ class _PpclFormScreenState extends State<PpclFormScreen> {
       );
     }
     return const SizedBox.shrink();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final title = _isEdit ? 'Editar registro' : 'Nuevo registro';
+
+    if (widget.embedded) {
+      final theme = Theme.of(context);
+      return Material(
+        color: theme.colorScheme.surface,
+        child: Column(
+          children: [
+            Material(
+              color: theme.colorScheme.surfaceContainerLow,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 4, 4),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        title,
+                        style: theme.textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w600),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    if (_isEdit) _saveIndicator(),
+                    IconButton(
+                      tooltip: 'Cerrar',
+                      onPressed: widget.onCancel,
+                      icon: const Icon(Icons.close),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const Divider(height: 1),
+            Expanded(child: _buildBody()),
+            if (!(_loading || _error != null)) _buildBottomBar(),
+          ],
+        ),
+      );
+    }
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(title),
+        actions: [
+          if (_isEdit)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: _saveIndicator(),
+            ),
+        ],
+      ),
+      body: _buildBody(),
+      bottomNavigationBar:
+          (_loading || _error != null) ? null : _buildBottomBar(),
+    );
   }
 
   Widget _buildBody() {
@@ -324,6 +378,7 @@ class _PpclFormScreenState extends State<PpclFormScreen> {
   Widget _buildBottomBar() {
     final theme = Theme.of(context);
     return SafeArea(
+      top: false,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
         child: Column(
@@ -406,7 +461,6 @@ class _PpclFormScreenState extends State<PpclFormScreen> {
     final label = f.required ? '${f.label} *' : f.label;
     final ctrl = _controllers[f.key]!;
 
-    // Dropdown (puntos de muestreo)
     if (f.type == PpclFieldType.dropdown) {
       return _buildDropdownField(f, label, ctrl);
     }
@@ -534,8 +588,6 @@ class _PpclFormScreenState extends State<PpclFormScreen> {
             ))
         .toList();
 
-    // Si el valor actual no está en la lista (p.ej. se borró el punto), lo
-    // añadimos como entrada "fantasma" para no romper el dropdown.
     final currentVal = ctrl.text.trim();
     if (currentVal.isNotEmpty && !items.any((i) => i.value == currentVal)) {
       items.insert(
