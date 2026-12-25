@@ -2,7 +2,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../../data/maintenance/maintenance_api.dart';
+//import '../../data/maintenance/maintenance_api.dart';
+import '../../data/maintenance/maintenance_local_repository.dart';
 import '../../data/maintenance/maintenance_models.dart';
 
 class MaintenanceListScreen extends StatefulWidget {
@@ -62,7 +63,8 @@ class _MaintenanceListScreenState extends State<MaintenanceListScreen> {
 
   Future<void> _loadPage(int page) async {
     try {
-      final api = context.read<MaintenanceApi>();
+      // final api = context.read<MaintenanceApi>();
+      final api = context.read<MaintenanceLocalRepository>();
       final res = await api.list(
         page: page,
         pageSize: _pageSize,
@@ -158,10 +160,7 @@ class _MaintenanceListScreenState extends State<MaintenanceListScreen> {
         itemBuilder: (context, i) {
           if (i == _items.length) return _buildFooter();
           final item = _items[i];
-          return _MantenimientoCard(
-            item: item,
-            onTap: () => _openDetail(item),
-          );
+          return _MantenimientoCard(item: item, onTap: () => _openDetail(item));
         },
       ),
     );
@@ -261,15 +260,19 @@ class _MantenimientoCard extends StatelessWidget {
               Row(
                 children: [
                   if (item.urgente) ...[
-                    Icon(Icons.priority_high,
-                        color: theme.colorScheme.error, size: 18),
+                    Icon(
+                      Icons.priority_high,
+                      color: theme.colorScheme.error,
+                      size: 18,
+                    ),
                     const SizedBox(width: 4),
                   ],
                   Expanded(
                     child: Text(
                       item.descripcion,
-                      style: theme.textTheme.titleMedium
-                          ?.copyWith(fontWeight: FontWeight.w600),
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -277,12 +280,15 @@ class _MantenimientoCard extends StatelessWidget {
                   const SizedBox(width: 8),
                   Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 8, vertical: 3),
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
                     decoration: BoxDecoration(
                       color: estadoColor.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(
-                          color: estadoColor.withValues(alpha: 0.4)),
+                        color: estadoColor.withValues(alpha: 0.4),
+                      ),
                     ),
                     child: Text(
                       item.estado,
@@ -345,8 +351,9 @@ class _MetaChip extends StatelessWidget {
         const SizedBox(width: 4),
         Text(
           text,
-          style: theme.textTheme.bodySmall
-              ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
         ),
       ],
     );
@@ -374,8 +381,9 @@ class _ErrorView extends StatelessWidget {
             Text(
               error.toString(),
               textAlign: TextAlign.center,
-              style: theme.textTheme.bodySmall
-                  ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
             const SizedBox(height: 16),
             FilledButton.icon(
@@ -403,22 +411,27 @@ class _EmptyView extends StatelessWidget {
         physics: const AlwaysScrollableScrollPhysics(),
         children: [
           const SizedBox(height: 120),
-          Icon(Icons.inbox_outlined,
-              size: 64, color: theme.colorScheme.onSurfaceVariant),
+          Icon(
+            Icons.inbox_outlined,
+            size: 64,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
           const SizedBox(height: 8),
           Center(
             child: Text(
               'Sin mantenimientos',
-              style: theme.textTheme.titleMedium
-                  ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              style: theme.textTheme.titleMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
           ),
           const SizedBox(height: 4),
           Center(
             child: Text(
               'Prueba con otro filtro',
-              style: theme.textTheme.bodySmall
-                  ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
           ),
         ],

@@ -11,7 +11,9 @@ import '../data/auth/auth_api.dart';
 import '../data/auth/auth_service.dart';
 import '../data/dashboard/dashboard_api.dart';
 import '../data/inventory/inventory_api.dart';
+import '../data/local/local_sync_holder.dart';
 import '../data/maintenance/maintenance_api.dart';
+import '../data/maintenance/maintenance_local_repository.dart';
 import '../data/notas/nota_api.dart';
 import '../data/ppcl/ppcl_api.dart';
 import '../data/puntos_muestreo/punto_muestreo_api.dart';
@@ -19,7 +21,6 @@ import '../data/recordatorios/recordatorio_api.dart';
 import '../data/sync/sync_client.dart';
 import '../data/sync/sync_controller.dart';
 import '../data/sync/sync_service.dart';
-import '../data/sync/sync_state.dart';
 import '../data/ubicaciones/ubicacion_api.dart';
 import 'router.dart';
 
@@ -41,6 +42,12 @@ class _ResidenciaAppState extends State<ResidenciaApp> {
   late final GoRouter _router = createRouter(widget.authService);
   late final ApiClient _api = ApiClient(auth: widget.authService);
 
+  late final LocalSyncHolder _localSync = LocalSyncHolder.production();
+  late final MaintenanceLocalRepository _maintenanceLocalRepo =
+      MaintenanceLocalRepository(_localSync.store);
+
+  // APIs online (aún usadas por NotificationController y AvisoController;
+  // se migrarán en 7.18b/c/e).
   late final MaintenanceApi _maintenanceApi = MaintenanceApi(_api);
   late final NotaApi _notaApi = NotaApi(_api);
   late final RecordatorioApi _recordatorioApi = RecordatorioApi(_api);
@@ -48,8 +55,8 @@ class _ResidenciaAppState extends State<ResidenciaApp> {
 
   late final SyncService _syncService = SyncService(
     client: SyncClient(http: _api),
-    store: NoOpLocalSyncStore(),
-    state: MemorySyncStateStorage(),
+    store: _localSync.store,
+    state: _localSync.state,
   );
   late final SyncController _syncController = SyncController(
     auth: widget.authService,
@@ -88,6 +95,7 @@ class _ResidenciaAppState extends State<ResidenciaApp> {
     _avisoController.dispose();
     _notifController.dispose();
     _syncController.dispose();
+    _localSync.dispose();
     _api.close();
     super.dispose();
   }
@@ -101,6 +109,7 @@ class _ResidenciaAppState extends State<ResidenciaApp> {
         Provider<NotificationService>.value(value: widget.notificationService),
         Provider<AuthApi>(create: (_) => AuthApi(_api)),
         Provider<DashboardApi>(create: (_) => DashboardApi(_api)),
+        Provider<MaintenanceLocalRepository>.value(value: _maintenanceLocalRepo),
         Provider<MaintenanceApi>.value(value: _maintenanceApi),
         Provider<UbicacionApi>(create: (_) => UbicacionApi(_api)),
         Provider<InventoryApi>.value(value: _inventoryApi),

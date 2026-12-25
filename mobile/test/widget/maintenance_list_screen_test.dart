@@ -2,14 +2,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import 'package:residencia_mobile/data/maintenance/maintenance_api.dart';
+import 'package:residencia_mobile/data/maintenance/maintenance_local_repository.dart';
 import 'package:residencia_mobile/data/maintenance/maintenance_models.dart';
 import 'package:residencia_mobile/features/maintenance/maintenance_list_screen.dart';
 
-class _FakeMaintenanceApi implements MaintenanceApi {
-  _FakeMaintenanceApi(this._handler);
+class _FakeMaintenanceLocalRepository implements MaintenanceLocalRepository {
+  _FakeMaintenanceLocalRepository(this._handler);
   final Future<PagedResult<MantenimientoDto>> Function(int page, String? estado)
-  _handler;
+      _handler;
 
   @override
   Future<PagedResult<MantenimientoDto>> list({
@@ -19,7 +19,8 @@ class _FakeMaintenanceApi implements MaintenanceApi {
     String? fechaInicio,
     String? fechaFin,
     String? tecnico,
-  }) => _handler(page, estado);
+  }) =>
+      _handler(page, estado);
 
   @override
   Future<MantenimientoDto> getByUuid(String uuid) async =>
@@ -36,7 +37,8 @@ class _FakeMaintenanceApi implements MaintenanceApi {
     bool urgente = false,
     String? categoria,
     String? recordatorioUuid,
-  }) async => throw UnimplementedError();
+  }) async =>
+      throw UnimplementedError();
 
   @override
   Future<MantenimientoDto> update(
@@ -52,7 +54,8 @@ class _FakeMaintenanceApi implements MaintenanceApi {
     String? categoria,
     String? recordatorioUuid,
     String? pausadoHasta,
-  }) async => throw UnimplementedError();
+  }) async =>
+      throw UnimplementedError();
 
   @override
   Future<MantenimientoDto> finalizar(
@@ -64,6 +67,11 @@ class _FakeMaintenanceApi implements MaintenanceApi {
 
   @override
   Future<MantenimientoDto> rechazar(String uuid, String motivoRechazo) async {
+    throw UnimplementedError();
+  }
+
+  @override
+  Future<void> delete(String uuid) async {
     throw UnimplementedError();
   }
 }
@@ -88,16 +96,16 @@ MantenimientoDto _dto(String uuid, {String estado = 'Pendiente'}) =>
       fechaModificacion: '2026-12-01T00:00:00Z',
     );
 
-Widget _wrap(MaintenanceApi api) {
-  return Provider<MaintenanceApi>.value(
+Widget _wrap(MaintenanceLocalRepository api) {
+  return Provider<MaintenanceLocalRepository>.value(
     value: api,
     child: const MaterialApp(home: MaintenanceListScreen()),
   );
 }
 
 void main() {
-  testWidgets('muestra items cuando la API responde', (tester) async {
-    final api = _FakeMaintenanceApi(
+  testWidgets('muestra items cuando el repo responde', (tester) async {
+    final api = _FakeMaintenanceLocalRepository(
       (page, estado) async => PagedResult(
         items: [
           _dto('a'),
@@ -121,7 +129,7 @@ void main() {
   });
 
   testWidgets('muestra estado vacío si no hay datos', (tester) async {
-    final api = _FakeMaintenanceApi(
+    final api = _FakeMaintenanceLocalRepository(
       (page, estado) async => const PagedResult<MantenimientoDto>(
         items: [],
         page: 1,
@@ -136,8 +144,8 @@ void main() {
     expect(find.text('Sin mantenimientos'), findsOneWidget);
   });
 
-  testWidgets('muestra error si la API falla', (tester) async {
-    final api = _FakeMaintenanceApi(
+  testWidgets('muestra error si el repo falla', (tester) async {
+    final api = _FakeMaintenanceLocalRepository(
       (page, estado) async => throw Exception('boom'),
     );
 
@@ -150,7 +158,7 @@ void main() {
 
   testWidgets('filtro dispara nueva petición con estado', (tester) async {
     final calls = <String?>[];
-    final api = _FakeMaintenanceApi((page, estado) async {
+    final api = _FakeMaintenanceLocalRepository((page, estado) async {
       calls.add(estado);
       return PagedResult<MantenimientoDto>(
         items: [_dto('x', estado: estado ?? 'Pendiente')],
@@ -171,7 +179,7 @@ void main() {
   });
 
   testWidgets('botón Cargar más añade la página siguiente', (tester) async {
-    final api = _FakeMaintenanceApi((page, estado) async {
+    final api = _FakeMaintenanceLocalRepository((page, estado) async {
       if (page == 1) {
         return PagedResult<MantenimientoDto>(
           items: [_dto('p1')],

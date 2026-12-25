@@ -2,7 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../../data/maintenance/maintenance_api.dart';
+import '../../data/maintenance/maintenance_local_repository.dart';
 import '../../data/maintenance/maintenance_models.dart';
 import '../../data/ubicaciones/ubicacion_api.dart';
 import '../../data/ubicaciones/ubicacion_models.dart';
@@ -26,7 +26,6 @@ class _MaintenanceFormScreenState extends State<MaintenanceFormScreen> {
   Object? _ubiError;
   bool _loadingUbi = true;
 
-  // Datos existentes (solo en modo edición)
   MantenimientoDto? _existing;
   Object? _loadError;
   bool _loadingExisting = false;
@@ -65,17 +64,13 @@ class _MaintenanceFormScreenState extends State<MaintenanceFormScreen> {
     try {
       final ubiApi = context.read<UbicacionApi>();
       final list = await ubiApi.list();
-      if (!mounted) {
-        return;
-      }
+      if (!mounted) return;
       setState(() {
         _ubicaciones = list;
         _loadingUbi = false;
       });
     } catch (e) {
-      if (!mounted) {
-        return;
-      }
+      if (!mounted) return;
       setState(() {
         _ubiError = e;
         _loadingUbi = false;
@@ -84,20 +79,16 @@ class _MaintenanceFormScreenState extends State<MaintenanceFormScreen> {
 
     if (_isEdit) {
       try {
-        final api = context.read<MaintenanceApi>();
+        final api = context.read<MaintenanceLocalRepository>();
         final m = await api.getByUuid(widget.uuid!);
-        if (!mounted) {
-          return;
-        }
+        if (!mounted) return;
         _applyExisting(m);
         setState(() {
           _existing = m;
           _loadingExisting = false;
         });
       } catch (e) {
-        if (!mounted) {
-          return;
-        }
+        if (!mounted) return;
         setState(() {
           _loadError = e;
           _loadingExisting = false;
@@ -117,9 +108,7 @@ class _MaintenanceFormScreenState extends State<MaintenanceFormScreen> {
   }
 
   static DateTime? _parseDate(String? s) {
-    if (s == null || s.isEmpty) {
-      return null;
-    }
+    if (s == null || s.isEmpty) return null;
     try {
       return DateTime.parse(s);
     } catch (_) {
@@ -141,9 +130,7 @@ class _MaintenanceFormScreenState extends State<MaintenanceFormScreen> {
   }
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) {
-      return;
-    }
+    if (!_formKey.currentState!.validate()) return;
     final ubicUuid = _ubicacionUuid;
     if (ubicUuid == null || ubicUuid.isEmpty) {
       setState(() => _submitError = 'Selecciona una ubicación');
@@ -154,12 +141,11 @@ class _MaintenanceFormScreenState extends State<MaintenanceFormScreen> {
       _submitError = null;
     });
     try {
-      final api = context.read<MaintenanceApi>();
+      final api = context.read<MaintenanceLocalRepository>();
       final tecnico = _tecnicoCtrl.text.trim();
       final categoria = _categoriaCtrl.text.trim();
-      final fechaProg = _fechaProgramada == null
-          ? null
-          : _fmtDate(_fechaProgramada!);
+      final fechaProg =
+          _fechaProgramada == null ? null : _fmtDate(_fechaProgramada!);
 
       if (_isEdit) {
         final prev = _existing!;
@@ -188,14 +174,10 @@ class _MaintenanceFormScreenState extends State<MaintenanceFormScreen> {
           categoria: categoria.isEmpty ? null : categoria,
         );
       }
-      if (!mounted) {
-        return;
-      }
+      if (!mounted) return;
       context.pop(true);
     } catch (e) {
-      if (!mounted) {
-        return;
-      }
+      if (!mounted) return;
       setState(() {
         _submitting = false;
         _submitError = e.toString();
@@ -206,8 +188,7 @@ class _MaintenanceFormScreenState extends State<MaintenanceFormScreen> {
   @override
   Widget build(BuildContext context) {
     final title = _isEdit ? 'Editar mantenimiento' : 'Nuevo mantenimiento';
-    final showBottomBar =
-        !_loadingUbi &&
+    final showBottomBar = !_loadingUbi &&
         _ubiError == null &&
         !_loadingExisting &&
         _loadError == null;
@@ -225,17 +206,11 @@ class _MaintenanceFormScreenState extends State<MaintenanceFormScreen> {
     }
     if (_ubiError != null) {
       return _buildError(
-        'No se pudieron cargar las ubicaciones',
-        _ubiError!,
-        _loadAll,
-      );
+          'No se pudieron cargar las ubicaciones', _ubiError!, _loadAll);
     }
     if (_loadError != null) {
       return _buildError(
-        'No se pudo cargar el mantenimiento',
-        _loadError!,
-        _loadAll,
-      );
+          'No se pudo cargar el mantenimiento', _loadError!, _loadAll);
     }
     return _buildForm();
   }
@@ -243,7 +218,7 @@ class _MaintenanceFormScreenState extends State<MaintenanceFormScreen> {
   Widget _buildError(String title, Object error, VoidCallback onRetry) {
     final theme = Theme.of(context);
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -255,9 +230,8 @@ class _MaintenanceFormScreenState extends State<MaintenanceFormScreen> {
             Text(
               error.toString(),
               textAlign: TextAlign.center,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+              style: theme.textTheme.bodySmall
+                  ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
             ),
             const SizedBox(height: 16),
             FilledButton.icon(
@@ -289,17 +263,14 @@ class _MaintenanceFormScreenState extends State<MaintenanceFormScreen> {
                 ),
                 child: Row(
                   children: [
-                    Icon(
-                      Icons.error_outline,
-                      color: theme.colorScheme.onErrorContainer,
-                    ),
+                    Icon(Icons.error_outline,
+                        color: theme.colorScheme.onErrorContainer),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         _submitError!,
                         style: TextStyle(
-                          color: theme.colorScheme.onErrorContainer,
-                        ),
+                            color: theme.colorScheme.onErrorContainer),
                       ),
                     ),
                   ],
@@ -342,17 +313,15 @@ class _MaintenanceFormScreenState extends State<MaintenanceFormScreen> {
               border: OutlineInputBorder(),
             ),
             items: ubicaciones
-                .map(
-                  (u) => DropdownMenuItem<String>(
-                    value: u.uuid,
-                    child: Text(
-                      u.planta != null && u.planta!.isNotEmpty
-                          ? '${u.nombre} · ${u.planta}'
-                          : u.nombre,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                )
+                .map((u) => DropdownMenuItem<String>(
+                      value: u.uuid,
+                      child: Text(
+                        u.planta != null && u.planta!.isNotEmpty
+                            ? '${u.nombre} · ${u.planta}'
+                            : u.nombre,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ))
                 .toList(),
             onChanged: (v) => setState(() => _ubicacionUuid = v),
             validator: (v) =>
@@ -416,9 +385,8 @@ class _MaintenanceFormScreenState extends State<MaintenanceFormScreen> {
                     ? 'Sin fecha'
                     : _fmtDate(_fechaProgramada!),
                 style: _fechaProgramada == null
-                    ? theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      )
+                    ? theme.textTheme.bodyMedium
+                        ?.copyWith(color: theme.colorScheme.onSurfaceVariant)
                     : theme.textTheme.bodyMedium,
               ),
             ),

@@ -3,7 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/auth/auth_service.dart';
-import '../../data/maintenance/maintenance_api.dart';
+//import '../../data/maintenance/maintenance_api.dart';
+import '../../data/maintenance/maintenance_local_repository.dart';
 import '../../data/maintenance/maintenance_models.dart';
 import '../../shared/widgets/async_view.dart';
 
@@ -51,7 +52,8 @@ class _MaintenanceDetailScreenState extends State<MaintenanceDetailScreen> {
       _error = null;
     });
     try {
-      final api = context.read<MaintenanceApi>();
+      // final api = context.read<MaintenanceApi>();
+      final api = context.read<MaintenanceLocalRepository>();
       final item = await api.getByUuid(widget.uuid);
       if (!mounted) return;
       setState(() {
@@ -92,7 +94,8 @@ class _MaintenanceDetailScreenState extends State<MaintenanceDetailScreen> {
 
     setState(() => _actionLoading = true);
     try {
-      final api = context.read<MaintenanceApi>();
+      // final api = context.read<MaintenanceApi>();
+      final api = context.read<MaintenanceLocalRepository>();
       final updated = await api.finalizar(widget.uuid);
       if (!mounted) return;
       setState(() {
@@ -106,9 +109,8 @@ class _MaintenanceDetailScreenState extends State<MaintenanceDetailScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _actionLoading = false);
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        SnackBar(content: Text('No se pudo finalizar: $e')),
-      );
+      ScaffoldMessenger.maybeOf(context)
+          ?.showSnackBar(SnackBar(content: Text('No se pudo finalizar: $e')));
     }
   }
 
@@ -148,7 +150,8 @@ class _MaintenanceDetailScreenState extends State<MaintenanceDetailScreen> {
 
     setState(() => _actionLoading = true);
     try {
-      final api = context.read<MaintenanceApi>();
+      // final api = context.read<MaintenanceApi>();
+      final api = context.read<MaintenanceLocalRepository>();
       final updated = await api.rechazar(widget.uuid, motivo);
       if (!mounted) return;
       setState(() {
@@ -156,15 +159,14 @@ class _MaintenanceDetailScreenState extends State<MaintenanceDetailScreen> {
         _actionLoading = false;
       });
       if (!mounted) return;
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        const SnackBar(content: Text('Mantenimiento rechazado')),
-      );
+      ScaffoldMessenger.maybeOf(
+        context,
+      )?.showSnackBar(const SnackBar(content: Text('Mantenimiento rechazado')));
     } catch (e) {
       if (!mounted) return;
       setState(() => _actionLoading = false);
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        SnackBar(content: Text('No se pudo rechazar: $e')),
-      );
+      ScaffoldMessenger.maybeOf(context)
+          ?.showSnackBar(SnackBar(content: Text('No se pudo rechazar: $e')));
     }
   }
 
@@ -214,9 +216,7 @@ class _MaintenanceDetailScreenState extends State<MaintenanceDetailScreen> {
         onRetry: _load,
         builder: (data) => _DetailContent(item: data),
       ),
-      bottomNavigationBar: mostrarAcciones
-          ? _buildActionBar(context)
-          : null,
+      bottomNavigationBar: mostrarAcciones ? _buildActionBar(context) : null,
     );
   }
 
@@ -239,8 +239,9 @@ class _MaintenanceDetailScreenState extends State<MaintenanceDetailScreen> {
                   Expanded(
                     child: Text(
                       _data?.descripcion ?? 'Detalle',
-                      style: theme.textTheme.titleMedium
-                          ?.copyWith(fontWeight: FontWeight.w600),
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -336,15 +337,19 @@ class _DetailContent extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (item.urgente) ...[
-              Icon(Icons.priority_high,
-                  color: theme.colorScheme.error, size: 28),
+              Icon(
+                Icons.priority_high,
+                color: theme.colorScheme.error,
+                size: 28,
+              ),
               const SizedBox(width: 4),
             ],
             Expanded(
               child: Text(
                 item.descripcion,
-                style: theme.textTheme.headlineSmall
-                    ?.copyWith(fontWeight: FontWeight.w600),
+                style: theme.textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ],
@@ -357,8 +362,7 @@ class _DetailContent extends StatelessWidget {
               decoration: BoxDecoration(
                 color: estadoColor.withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(8),
-                border:
-                    Border.all(color: estadoColor.withValues(alpha: 0.4)),
+                border: Border.all(color: estadoColor.withValues(alpha: 0.4)),
               ),
               child: Text(
                 item.estado,
@@ -371,8 +375,10 @@ class _DetailContent extends StatelessWidget {
             if (item.urgente) ...[
               const SizedBox(width: 8),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: theme.colorScheme.errorContainer,
                   borderRadius: BorderRadius.circular(8),
@@ -463,8 +469,7 @@ class _DetailContent extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(Icons.block,
-                      color: theme.colorScheme.onErrorContainer),
+                  Icon(Icons.block, color: theme.colorScheme.onErrorContainer),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
@@ -623,8 +628,9 @@ class _Row extends StatelessWidget {
               children: [
                 Text(
                   label,
-                  style: theme.textTheme.bodySmall
-                      ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                 ),
                 const SizedBox(height: 2),
                 Text(

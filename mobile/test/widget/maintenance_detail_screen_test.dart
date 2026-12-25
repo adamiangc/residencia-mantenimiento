@@ -4,7 +4,7 @@ import 'package:provider/provider.dart';
 
 import 'package:residencia_mobile/data/auth/auth_repository.dart';
 import 'package:residencia_mobile/data/auth/auth_service.dart';
-import 'package:residencia_mobile/data/maintenance/maintenance_api.dart';
+import 'package:residencia_mobile/data/maintenance/maintenance_local_repository.dart';
 import 'package:residencia_mobile/data/maintenance/maintenance_models.dart';
 import 'package:residencia_mobile/features/maintenance/maintenance_detail_screen.dart';
 
@@ -18,19 +18,19 @@ class _FakeAuthService extends AuthService {
   final String _rol;
   @override
   AuthUser? get user => AuthUser(
-    uuid: 'u',
-    usuario: 'admin',
-    nombre: 'Admin',
-    rol: _rol,
-    activo: true,
-    debeCambiarPassword: false,
-  );
+        uuid: 'u',
+        usuario: 'admin',
+        nombre: 'Admin',
+        rol: _rol,
+        activo: true,
+        debeCambiarPassword: false,
+      );
   @override
   String? get token => 'tk';
 }
 
-class _FakeMaintenanceApi implements MaintenanceApi {
-  _FakeMaintenanceApi({
+class _FakeMaintenanceLocalRepository implements MaintenanceLocalRepository {
+  _FakeMaintenanceLocalRepository({
     required this.getResult,
     this.finalizarResult,
     this.rechazarResult,
@@ -72,7 +72,8 @@ class _FakeMaintenanceApi implements MaintenanceApi {
     bool urgente = false,
     String? categoria,
     String? recordatorioUuid,
-  }) async => throw UnimplementedError();
+  }) async =>
+      throw UnimplementedError();
 
   @override
   Future<PagedResult<MantenimientoDto>> list({
@@ -82,7 +83,9 @@ class _FakeMaintenanceApi implements MaintenanceApi {
     String? fechaInicio,
     String? fechaFin,
     String? tecnico,
-  }) async => const PagedResult(items: [], page: 1, pageSize: 20, total: 0);
+  }) async =>
+      const PagedResult(items: [], page: 1, pageSize: 20, total: 0);
+
   @override
   Future<MantenimientoDto> update(
     String uuid, {
@@ -97,37 +100,42 @@ class _FakeMaintenanceApi implements MaintenanceApi {
     String? categoria,
     String? recordatorioUuid,
     String? pausadoHasta,
-  }) async => throw UnimplementedError();
+  }) async =>
+      throw UnimplementedError();
+
+  @override
+  Future<void> delete(String uuid) async => throw UnimplementedError();
 }
 
 MantenimientoDto _dto({
   String estado = 'Pendiente',
   String? motivoRechazo,
   String? finalizadoDesde,
-}) => MantenimientoDto(
-  uuid: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
-  ubicacionUuid: 'uuuuuuuu-1111-2222-3333-444444444444',
-  descripcion: 'Cambiar filtro del depósito',
-  fecha: '2026-12-10',
-  fechaProgramada: '2026-12-15',
-  tecnico: 'Juan',
-  urgente: true,
-  estado: estado,
-  tipo: 'Preventivo',
-  categoria: 'Fontanería',
-  recordatorioUuid: null,
-  finalizadoDesde: finalizadoDesde,
-  motivoRechazo: motivoRechazo,
-  pausadoHasta: null,
-  fechaCreacion: '2026-12-01T10:00:00Z',
-  fechaModificacion: '2026-12-02T12:00:00Z',
-);
+}) =>
+    MantenimientoDto(
+      uuid: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
+      ubicacionUuid: 'uuuuuuuu-1111-2222-3333-444444444444',
+      descripcion: 'Cambiar filtro del depósito',
+      fecha: '2026-12-10',
+      fechaProgramada: '2026-12-15',
+      tecnico: 'Juan',
+      urgente: true,
+      estado: estado,
+      tipo: 'Preventivo',
+      categoria: 'Fontanería',
+      recordatorioUuid: null,
+      finalizadoDesde: finalizadoDesde,
+      motivoRechazo: motivoRechazo,
+      pausadoHasta: null,
+      fechaCreacion: '2026-12-01T10:00:00Z',
+      fechaModificacion: '2026-12-02T12:00:00Z',
+    );
 
-Widget _wrap({required MaintenanceApi api, required String rol}) {
+Widget _wrap({required MaintenanceLocalRepository api, required String rol}) {
   return MultiProvider(
     providers: [
       ChangeNotifierProvider<AuthService>.value(value: _FakeAuthService(rol)),
-      Provider<MaintenanceApi>.value(value: api),
+      Provider<MaintenanceLocalRepository>.value(value: api),
     ],
     child: const MaterialApp(
       home: MaintenanceDetailScreen(
@@ -144,7 +152,7 @@ Future<void> _scrollTo(WidgetTester tester, Finder finder) async {
 
 void main() {
   testWidgets('muestra los campos del mantenimiento', (tester) async {
-    final api = _FakeMaintenanceApi(getResult: (_) async => _dto());
+    final api = _FakeMaintenanceLocalRepository(getResult: (_) async => _dto());
     await tester.pumpWidget(_wrap(api: api, rol: 'Administrador'));
     await tester.pumpAndSettle();
 
@@ -160,10 +168,9 @@ void main() {
     expect(find.textContaining('aaaaaaaa'), findsOneWidget);
   });
 
-  testWidgets('Administrador ve botones Finalizar y Rechazar (Pendiente)', (
-    tester,
-  ) async {
-    final api = _FakeMaintenanceApi(getResult: (_) async => _dto());
+  testWidgets('Administrador ve botones Finalizar y Rechazar (Pendiente)',
+      (tester) async {
+    final api = _FakeMaintenanceLocalRepository(getResult: (_) async => _dto());
     await tester.pumpWidget(_wrap(api: api, rol: 'Administrador'));
     await tester.pumpAndSettle();
 
@@ -172,7 +179,7 @@ void main() {
   });
 
   testWidgets('Tecnico también ve botones', (tester) async {
-    final api = _FakeMaintenanceApi(getResult: (_) async => _dto());
+    final api = _FakeMaintenanceLocalRepository(getResult: (_) async => _dto());
     await tester.pumpWidget(_wrap(api: api, rol: 'Tecnico'));
     await tester.pumpAndSettle();
 
@@ -180,10 +187,9 @@ void main() {
     expect(find.widgetWithText(OutlinedButton, 'Rechazar'), findsOneWidget);
   });
 
-  testWidgets('otro rol (p.ej. Usuario) no ve botones de acción', (
-    tester,
-  ) async {
-    final api = _FakeMaintenanceApi(getResult: (_) async => _dto());
+  testWidgets('otro rol (p.ej. Usuario) no ve botones de acción',
+      (tester) async {
+    final api = _FakeMaintenanceLocalRepository(getResult: (_) async => _dto());
     await tester.pumpWidget(_wrap(api: api, rol: 'Usuario'));
     await tester.pumpAndSettle();
 
@@ -191,10 +197,9 @@ void main() {
     expect(find.widgetWithText(OutlinedButton, 'Rechazar'), findsNothing);
   });
 
-  testWidgets('no muestra botones si el mantenimiento está Finalizado', (
-    tester,
-  ) async {
-    final api = _FakeMaintenanceApi(
+  testWidgets('no muestra botones si el mantenimiento está Finalizado',
+      (tester) async {
+    final api = _FakeMaintenanceLocalRepository(
       getResult: (_) async =>
           _dto(estado: 'Finalizado', finalizadoDesde: 'Movil'),
     );
@@ -208,10 +213,9 @@ void main() {
     expect(find.text('Movil'), findsOneWidget);
   });
 
-  testWidgets('finalizar: confirmar → llama API → actualiza estado', (
-    tester,
-  ) async {
-    final api = _FakeMaintenanceApi(
+  testWidgets('finalizar: confirmar → llama repo → actualiza estado',
+      (tester) async {
+    final api = _FakeMaintenanceLocalRepository(
       getResult: (_) async => _dto(),
       finalizarResult: (_) async =>
           _dto(estado: 'Finalizado', finalizadoDesde: 'Movil'),
@@ -224,12 +228,10 @@ void main() {
 
     expect(find.text('Finalizar mantenimiento'), findsOneWidget);
 
-    await tester.tap(
-      find.descendant(
-        of: find.byType(AlertDialog),
-        matching: find.widgetWithText(FilledButton, 'Finalizar'),
-      ),
-    );
+    await tester.tap(find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.widgetWithText(FilledButton, 'Finalizar'),
+    ));
     await tester.pumpAndSettle();
 
     expect(api.finalizarCalls, 1);
@@ -238,7 +240,7 @@ void main() {
   });
 
   testWidgets('rechazar: motivo vacío no envía la petición', (tester) async {
-    final api = _FakeMaintenanceApi(
+    final api = _FakeMaintenanceLocalRepository(
       getResult: (_) async => _dto(),
       rechazarResult: (_, _) async => _dto(estado: 'Rechazado'),
     );
@@ -248,22 +250,19 @@ void main() {
     await tester.tap(find.widgetWithText(OutlinedButton, 'Rechazar'));
     await tester.pumpAndSettle();
 
-    await tester.tap(
-      find.descendant(
-        of: find.byType(AlertDialog),
-        matching: find.widgetWithText(FilledButton, 'Rechazar'),
-      ),
-    );
+    await tester.tap(find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.widgetWithText(FilledButton, 'Rechazar'),
+    ));
     await tester.pumpAndSettle();
 
     expect(api.rechazarCalls, 0);
     expect(find.text('Rechazar mantenimiento'), findsOneWidget);
   });
 
-  testWidgets('rechazar: con motivo → llama API → actualiza estado', (
-    tester,
-  ) async {
-    final api = _FakeMaintenanceApi(
+  testWidgets('rechazar: con motivo → llama repo → actualiza estado',
+      (tester) async {
+    final api = _FakeMaintenanceLocalRepository(
       getResult: (_) async => _dto(),
       rechazarResult: (_, motivo) async =>
           _dto(estado: 'Rechazado', motivoRechazo: motivo),
@@ -275,12 +274,10 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextField), 'Falta material');
-    await tester.tap(
-      find.descendant(
-        of: find.byType(AlertDialog),
-        matching: find.widgetWithText(FilledButton, 'Rechazar'),
-      ),
-    );
+    await tester.tap(find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.widgetWithText(FilledButton, 'Rechazar'),
+    ));
     await tester.pumpAndSettle();
 
     expect(api.rechazarCalls, 1);
