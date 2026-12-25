@@ -37,3 +37,10 @@ logs/
 *.log
 mobile/sqlite3.dll
 mobile/sqlite3.def
+
+key.properties
+*.jks
+*.keystore
+mobile/android/build/
+mobile/android/.gradle/
+mobile/android/app/build/

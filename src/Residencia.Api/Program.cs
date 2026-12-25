@@ -19,6 +19,9 @@ QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Fuerza a Kestrel a escuchar en el puerto 9888
+builder.WebHost.UseUrls("http://0.0.0.0:9888");
+
 builder.Host.UseSerilog((ctx, _, lc) => lc
     .ReadFrom.Configuration(ctx.Configuration)
     .Enrich.FromLogContext()
