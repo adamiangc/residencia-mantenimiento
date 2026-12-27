@@ -15,6 +15,7 @@ import '../data/local/local_sync_holder.dart';
 import '../data/maintenance/maintenance_api.dart';
 import '../data/maintenance/maintenance_local_repository.dart';
 import '../data/notas/nota_api.dart';
+import '../data/notas/nota_local_repository.dart';
 import '../data/ppcl/ppcl_api.dart';
 import '../data/puntos_muestreo/punto_muestreo_api.dart';
 import '../data/recordatorios/recordatorio_api.dart';
@@ -45,6 +46,9 @@ class _ResidenciaAppState extends State<ResidenciaApp> {
   late final LocalSyncHolder _localSync = LocalSyncHolder.production();
   late final MaintenanceLocalRepository _maintenanceLocalRepo =
       MaintenanceLocalRepository(_localSync.store);
+  late final NotaLocalRepository _notaLocalRepo = NotaLocalRepository(
+    _localSync.store,
+  );
 
   // APIs online (aún usadas por NotificationController y AvisoController;
   // se migrarán en 7.18b/c/e).
@@ -109,8 +113,11 @@ class _ResidenciaAppState extends State<ResidenciaApp> {
         Provider<NotificationService>.value(value: widget.notificationService),
         Provider<AuthApi>(create: (_) => AuthApi(_api)),
         Provider<DashboardApi>(create: (_) => DashboardApi(_api)),
-        Provider<MaintenanceLocalRepository>.value(value: _maintenanceLocalRepo),
+        Provider<MaintenanceLocalRepository>.value(
+          value: _maintenanceLocalRepo,
+        ),
         Provider<MaintenanceApi>.value(value: _maintenanceApi),
+        Provider<NotaLocalRepository>.value(value: _notaLocalRepo),
         Provider<UbicacionApi>(create: (_) => UbicacionApi(_api)),
         Provider<InventoryApi>.value(value: _inventoryApi),
         Provider<RecordatorioApi>.value(value: _recordatorioApi),
@@ -119,9 +126,9 @@ class _ResidenciaAppState extends State<ResidenciaApp> {
         Provider<PuntoMuestreoApi>(create: (_) => PuntoMuestreoApi(_api)),
         ChangeNotifierProvider<SyncController>.value(value: _syncController),
         ChangeNotifierProvider<NotificationController>.value(
-            value: _notifController),
-        ChangeNotifierProvider<AvisoController>.value(
-            value: _avisoController),
+          value: _notifController,
+        ),
+        ChangeNotifierProvider<AvisoController>.value(value: _avisoController),
       ],
       child: MaterialApp.router(
         title: 'Residencia VDN',

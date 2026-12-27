@@ -2,7 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../../data/notas/nota_api.dart';
+import '../../data/notas/nota_local_repository.dart';
 import '../../data/notas/nota_models.dart';
 
 class NotasScreen extends StatefulWidget {
@@ -82,8 +82,8 @@ class _NotasScreenState extends State<NotasScreen> {
 
   Future<void> _loadPage(int page) async {
     try {
-      final api = context.read<NotaApi>();
-      final res = await api.list(
+      final repo = context.read<NotaLocalRepository>();
+      final res = await repo.list(
         page: page,
         pageSize: _pageSize,
         completada: _completadaFiltro,
@@ -139,8 +139,8 @@ class _NotasScreenState extends State<NotasScreen> {
 
   Future<void> _toggleCompletada(NotaDto item) async {
     try {
-      final api = context.read<NotaApi>();
-      final updated = await api.completar(item.uuid, !item.completada);
+      final repo = context.read<NotaLocalRepository>();
+      final updated = await repo.completar(item.uuid, !item.completada);
       if (!mounted) return;
       setState(() {
         final idx = _items.indexWhere((n) => n.uuid == item.uuid);

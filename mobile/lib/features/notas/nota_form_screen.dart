@@ -2,7 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../../data/notas/nota_api.dart';
+import '../../data/notas/nota_local_repository.dart';
 import '../../data/notas/nota_models.dart';
 import '../../data/ubicaciones/ubicacion_api.dart';
 import '../../data/ubicaciones/ubicacion_models.dart';
@@ -87,8 +87,8 @@ class _NotaFormScreenState extends State<NotaFormScreen> {
 
     if (_isEdit) {
       try {
-        final api = context.read<NotaApi>();
-        final n = await api.getByUuid(widget.uuid!);
+        final repo = context.read<NotaLocalRepository>();
+        final n = await repo.getByUuid(widget.uuid!);
         if (!mounted) return;
         _applyExisting(n);
         setState(() {
@@ -181,7 +181,7 @@ class _NotaFormScreenState extends State<NotaFormScreen> {
       _submitError = null;
     });
     try {
-      final api = context.read<NotaApi>();
+      final repo = context.read<NotaLocalRepository>();
       final titulo = _tituloCtrl.text.trim();
       final desc = _descCtrl.text.trim();
       final fechaStr = _fecha == null ? null : _fmtDate(_fecha!);
@@ -190,7 +190,7 @@ class _NotaFormScreenState extends State<NotaFormScreen> {
           _pausadoHasta == null ? null : _fmtDate(_pausadoHasta!);
 
       if (_isEdit) {
-        await api.update(
+        await repo.update(
           widget.uuid!,
           titulo: titulo,
           descripcion: desc.isEmpty ? null : desc,
@@ -202,7 +202,7 @@ class _NotaFormScreenState extends State<NotaFormScreen> {
           pausadoHasta: pausadoStr,
         );
       } else {
-        await api.create(
+        await repo.create(
           titulo: titulo,
           descripcion: desc.isEmpty ? null : desc,
           fecha: fechaStr,
