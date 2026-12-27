@@ -4,7 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../data/maintenance/maintenance_local_repository.dart';
 import '../../data/maintenance/maintenance_models.dart';
-import '../../data/ubicaciones/ubicacion_api.dart';
+import '../../data/ubicaciones/ubicacion_local_repository.dart';
 import '../../data/ubicaciones/ubicacion_models.dart';
 
 class MaintenanceFormScreen extends StatefulWidget {
@@ -62,8 +62,8 @@ class _MaintenanceFormScreenState extends State<MaintenanceFormScreen> {
       _loadError = null;
     });
     try {
-      final ubiApi = context.read<UbicacionApi>();
-      final list = await ubiApi.list();
+      final ubiRepo = context.read<UbicacionLocalRepository>();
+      final list = await ubiRepo.list();
       if (!mounted) return;
       setState(() {
         _ubicaciones = list;

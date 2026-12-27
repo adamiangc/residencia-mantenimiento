@@ -4,7 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../data/notas/nota_local_repository.dart';
 import '../../data/notas/nota_models.dart';
-import '../../data/ubicaciones/ubicacion_api.dart';
+import '../../data/ubicaciones/ubicacion_local_repository.dart';
 import '../../data/ubicaciones/ubicacion_models.dart';
 
 class NotaFormScreen extends StatefulWidget {
@@ -70,8 +70,8 @@ class _NotaFormScreenState extends State<NotaFormScreen> {
       _loadError = null;
     });
     try {
-      final ubiApi = context.read<UbicacionApi>();
-      final list = await ubiApi.list();
+      final ubiRepo = context.read<UbicacionLocalRepository>();
+      final list = await ubiRepo.list();
       if (!mounted) return;
       setState(() {
         _ubicaciones = list;
