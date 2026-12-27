@@ -6,6 +6,12 @@ namespace Residencia.Api.Data;
 
 public static class AdminSeeder
 {
+    // Seed inicial según PARTE 10: admin/admin. No cumple la política de
+    // contraseñas a propósito: se fuerza el cambio en el primer login
+    // (DebeCambiarPassword = true).
+    private const string DefaultAdminUsername = "admin";
+    private const string DefaultAdminPassword = "admin";
+
     public static async Task SeedAsync(IServiceProvider sp)
     {
         using var scope = sp.CreateScope();
@@ -23,15 +29,18 @@ public static class AdminSeeder
         var admin = new Usuario
         {
             Uuid = Guid.NewGuid().ToString(),
-            Username = "admin",
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword("admin"),
+            Username = DefaultAdminUsername,
+            PasswordHash = BCrypt.Net.BCrypt.HashPassword(DefaultAdminPassword, workFactor: 12),
             Rol = "Administrador",
             Activo = true,
             DebeCambiarPassword = true,
         };
         await repo.InsertAsync(admin, actorUuid: "system");
+
+        // NO logueamos la contraseña (PARTE 4: "Logs sin contraseñas").
         logger.LogWarning(
-            "Seed: creado usuario 'admin' con contraseña 'admin'. Debe cambiarla en el primer login.");
+            "Seed: creado usuario 'admin' con la contraseña inicial por defecto. " +
+            "Debe cambiarla en el primer login.");
     }
 
     private static async Task EnsureUsuariosColumnsAsync(IDatabaseService db, ILogger logger)

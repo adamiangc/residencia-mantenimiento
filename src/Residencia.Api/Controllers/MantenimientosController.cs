@@ -134,7 +134,7 @@ public sealed class MantenimientosController : ControllerBase
     }
 
     [HttpPost("{uuid}/rechazar")]
-    [Authorize(Roles = "Administrador,Tecnico")]
+    [Authorize(Roles = "Administrador")]
     public async Task<ActionResult<ApiResult<MantenimientoDto>>> Rechazar(
         string uuid, [FromBody] RechazarMantenimientoRequest req, CancellationToken ct)
     {

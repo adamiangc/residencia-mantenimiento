@@ -72,7 +72,7 @@ public sealed class AuthService : IAuthService
         if (!BCrypt.Net.BCrypt.Verify(req.CurrentPassword, user.PasswordHash))
             throw ApiException.BadRequest("INVALID_CURRENT_PASSWORD", "Contraseña actual incorrecta.");
 
-        user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(req.NewPassword);
+        user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(req.NewPassword, workFactor: 12);
         user.DebeCambiarPassword = false;
         await _usuarios.UpdateAsync(user, userUuid, ct);
     }

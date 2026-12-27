@@ -57,7 +57,7 @@ Write-Host "`n=== 2. AUTH ===" -ForegroundColor Cyan
 $sec = "2. Auth"
 
 $login = $null
-foreach ($pwd in @("admin", "admin123")) {
+foreach ($pwd in @("admin", "Administrador1")) {
     $r = Try-Call {
         Invoke-RestMethod -Method Post -Uri "$base/api/auth/login" `
             -ContentType "application/json" `

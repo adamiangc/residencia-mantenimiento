@@ -63,7 +63,7 @@ public sealed class UsuariosController : ControllerBase
         {
             Uuid = Guid.NewGuid().ToString(),
             Username = req.Username,
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword(req.Password),
+            PasswordHash = BCrypt.Net.BCrypt.HashPassword(req.Password, workFactor: 12),
             Rol = req.Rol,
             Activo = req.Activo,
             DebeCambiarPassword = req.DebeCambiarPassword,
@@ -100,7 +100,7 @@ public sealed class UsuariosController : ControllerBase
 
         if (!string.IsNullOrEmpty(req.Password))
         {
-            u.PasswordHash = BCrypt.Net.BCrypt.HashPassword(req.Password);
+            u.PasswordHash = BCrypt.Net.BCrypt.HashPassword(req.Password, workFactor: 12);
             u.DebeCambiarPassword = req.DebeCambiarPassword;
         }
         u.Rol = req.Rol;
