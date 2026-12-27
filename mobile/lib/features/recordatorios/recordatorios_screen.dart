@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../../data/recordatorios/recordatorio_api.dart';
+import '../../data/recordatorios/recordatorio_local_repository.dart';
 import '../../data/recordatorios/recordatorio_models.dart';
 
 class RecordatoriosScreen extends StatefulWidget {
@@ -58,7 +58,7 @@ class _RecordatoriosScreenState extends State<RecordatoriosScreen> {
 
   Future<void> _loadPage(int page) async {
     try {
-      final api = context.read<RecordatorioApi>();
+      final api = context.read<RecordatorioLocalRepository>();
       final res = await api.list(
         page: page,
         pageSize: _pageSize,

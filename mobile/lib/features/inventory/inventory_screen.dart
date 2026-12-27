@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../../data/inventory/inventory_api.dart';
+import '../../data/inventory/inventory_local_repository.dart';
 import '../../data/inventory/inventory_models.dart';
 import '../../data/maintenance/maintenance_models.dart';
 
@@ -39,7 +39,7 @@ class _ProductosTab extends StatelessWidget {
   Widget build(BuildContext context) {
     return _InventoryList<ProductoDto>(
       fetcher: (page, bajoMinimo, search) async {
-        final api = context.read<InventoryApi>();
+        final api = context.read<InventoryLocalRepository>();
         return api.listProductos(
           page: page,
           bajoMinimo: bajoMinimo,
@@ -65,7 +65,7 @@ class _RepuestosTab extends StatelessWidget {
   Widget build(BuildContext context) {
     return _InventoryList<RepuestoDto>(
       fetcher: (page, bajoMinimo, search) async {
-        final api = context.read<InventoryApi>();
+        final api = context.read<InventoryLocalRepository>();
         return api.listRepuestos(
           page: page,
           bajoMinimo: bajoMinimo,

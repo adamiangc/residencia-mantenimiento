@@ -11,6 +11,7 @@ import '../data/auth/auth_api.dart';
 import '../data/auth/auth_service.dart';
 import '../data/dashboard/dashboard_api.dart';
 import '../data/inventory/inventory_api.dart';
+import '../data/inventory/inventory_local_repository.dart';
 import '../data/local/local_sync_holder.dart';
 import '../data/maintenance/maintenance_api.dart';
 import '../data/maintenance/maintenance_local_repository.dart';
@@ -19,6 +20,7 @@ import '../data/notas/nota_local_repository.dart';
 import '../data/ppcl/ppcl_api.dart';
 import '../data/puntos_muestreo/punto_muestreo_api.dart';
 import '../data/recordatorios/recordatorio_api.dart';
+import '../data/recordatorios/recordatorio_local_repository.dart';
 import '../data/sync/sync_client.dart';
 import '../data/sync/sync_controller.dart';
 import '../data/sync/sync_service.dart';
@@ -51,9 +53,13 @@ class _ResidenciaAppState extends State<ResidenciaApp> {
       NotaLocalRepository(_localSync.store);
   late final UbicacionLocalRepository _ubicacionLocalRepo =
       UbicacionLocalRepository(_localSync.store);
+  late final RecordatorioLocalRepository _recordatorioLocalRepo =
+      RecordatorioLocalRepository(_localSync.store);
+  late final InventoryLocalRepository _inventoryLocalRepo =
+      InventoryLocalRepository(_localSync.store);
 
   // APIs online (aún usadas por NotificationController y AvisoController;
-  // se migrarán en 7.18e/f).
+  // se migrarán en 7.18f).
   late final MaintenanceApi _maintenanceApi = MaintenanceApi(_api);
   late final NotaApi _notaApi = NotaApi(_api);
   late final RecordatorioApi _recordatorioApi = RecordatorioApi(_api);
@@ -119,6 +125,9 @@ class _ResidenciaAppState extends State<ResidenciaApp> {
         Provider<MaintenanceApi>.value(value: _maintenanceApi),
         Provider<NotaLocalRepository>.value(value: _notaLocalRepo),
         Provider<UbicacionLocalRepository>.value(value: _ubicacionLocalRepo),
+        Provider<RecordatorioLocalRepository>.value(
+            value: _recordatorioLocalRepo),
+        Provider<InventoryLocalRepository>.value(value: _inventoryLocalRepo),
         Provider<UbicacionApi>(create: (_) => UbicacionApi(_api)),
         Provider<InventoryApi>.value(value: _inventoryApi),
         Provider<RecordatorioApi>.value(value: _recordatorioApi),
