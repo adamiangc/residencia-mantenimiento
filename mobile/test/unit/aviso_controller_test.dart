@@ -6,13 +6,13 @@ import 'package:residencia_mobile/core/avisos/aviso_controller.dart';
 
 import 'package:residencia_mobile/data/auth/auth_repository.dart';
 import 'package:residencia_mobile/data/auth/auth_service.dart';
-import 'package:residencia_mobile/data/inventory/inventory_api.dart';
+import 'package:residencia_mobile/data/inventory/inventory_local_repository.dart';
 import 'package:residencia_mobile/data/inventory/inventory_models.dart';
-import 'package:residencia_mobile/data/maintenance/maintenance_api.dart';
+import 'package:residencia_mobile/data/maintenance/maintenance_local_repository.dart';
 import 'package:residencia_mobile/data/maintenance/maintenance_models.dart';
-import 'package:residencia_mobile/data/notas/nota_api.dart';
+import 'package:residencia_mobile/data/notas/nota_local_repository.dart';
 import 'package:residencia_mobile/data/notas/nota_models.dart';
-import 'package:residencia_mobile/data/recordatorios/recordatorio_api.dart';
+import 'package:residencia_mobile/data/recordatorios/recordatorio_local_repository.dart';
 import 'package:residencia_mobile/data/recordatorios/recordatorio_models.dart';
 
 class _FakeAuthRepository extends AuthRepository {
@@ -22,8 +22,8 @@ class _FakeAuthRepository extends AuthRepository {
 
 class _FakeAuthService extends AuthService {
   _FakeAuthService({bool authenticated = true})
-    : _authenticated = authenticated,
-      super(repository: _FakeAuthRepository());
+      : _authenticated = authenticated,
+        super(repository: _FakeAuthRepository());
   final bool _authenticated;
   @override
   String? get token => _authenticated ? 'tk' : null;
@@ -31,24 +31,19 @@ class _FakeAuthService extends AuthService {
   bool get isAuthenticated => _authenticated;
 }
 
-class _FakeRecordatorioApi implements RecordatorioApi {
+class _FakeRecordatorioRepo implements RecordatorioLocalRepository {
   List<RecordatorioDto> items = const [];
   @override
   Future<PagedResult<RecordatorioDto>> list({
     int page = 1,
     int pageSize = 20,
     bool? activo,
-  }) async => PagedResult(
-    items: items,
-    page: 1,
-    pageSize: pageSize,
-    total: items.length,
-  );
+  }) async => PagedResult(items: items, page: 1, pageSize: pageSize, total: items.length);
   @override
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }
 
-class _FakeNotaApi implements NotaApi {
+class _FakeNotaRepo implements NotaLocalRepository {
   List<NotaDto> items = const [];
   @override
   Future<PagedResult<NotaDto>> list({
@@ -57,17 +52,13 @@ class _FakeNotaApi implements NotaApi {
     bool? completada,
     String? prioridad,
     String? ubicacionUuid,
-  }) async => PagedResult(
-    items: items,
-    page: 1,
-    pageSize: pageSize,
-    total: items.length,
-  );
+    String? q,
+  }) async => PagedResult(items: items, page: 1, pageSize: pageSize, total: items.length);
   @override
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }
 
-class _FakeMaintenanceApi implements MaintenanceApi {
+class _FakeMaintenanceRepo implements MaintenanceLocalRepository {
   List<MantenimientoDto> items = const [];
   @override
   Future<PagedResult<MantenimientoDto>> list({
@@ -77,17 +68,12 @@ class _FakeMaintenanceApi implements MaintenanceApi {
     String? fechaInicio,
     String? fechaFin,
     String? tecnico,
-  }) async => PagedResult(
-    items: items,
-    page: 1,
-    pageSize: pageSize,
-    total: items.length,
-  );
+  }) async => PagedResult(items: items, page: 1, pageSize: pageSize, total: items.length);
   @override
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }
 
-class _FakeInventoryApi implements InventoryApi {
+class _FakeInventoryRepo implements InventoryLocalRepository {
   List<ProductoDto> productos = const [];
   List<RepuestoDto> repuestos = const [];
   @override
@@ -96,24 +82,14 @@ class _FakeInventoryApi implements InventoryApi {
     int pageSize = 20,
     bool? bajoMinimo,
     String? search,
-  }) async => PagedResult(
-    items: productos,
-    page: 1,
-    pageSize: pageSize,
-    total: productos.length,
-  );
+  }) async => PagedResult(items: productos, page: 1, pageSize: pageSize, total: productos.length);
   @override
   Future<PagedResult<RepuestoDto>> listRepuestos({
     int page = 1,
     int pageSize = 20,
     bool? bajoMinimo,
     String? search,
-  }) async => PagedResult(
-    items: repuestos,
-    page: 1,
-    pageSize: pageSize,
-    total: repuestos.length,
-  );
+  }) async => PagedResult(items: repuestos, page: 1, pageSize: pageSize, total: repuestos.length);
   @override
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }
@@ -145,28 +121,25 @@ NotaDto _nota(String uuid) => NotaDto(
   fechaModificacion: '2026-12-01T00:00:00Z',
 );
 
-MantenimientoDto _mant(
-  String uuid, {
-  String? fechaProgramada,
-  bool urgente = true,
-}) => MantenimientoDto(
-  uuid: uuid,
-  ubicacionUuid: 'ub-1',
-  descripcion: 'Mant $uuid',
-  fecha: null,
-  fechaProgramada: fechaProgramada,
-  tecnico: null,
-  urgente: urgente,
-  estado: 'Pendiente',
-  tipo: 'Preventivo',
-  categoria: null,
-  recordatorioUuid: null,
-  finalizadoDesde: null,
-  motivoRechazo: null,
-  pausadoHasta: null,
-  fechaCreacion: '2026-12-01T00:00:00Z',
-  fechaModificacion: '2026-12-01T00:00:00Z',
-);
+MantenimientoDto _mant(String uuid, {String? fechaProgramada, bool urgente = true}) =>
+    MantenimientoDto(
+      uuid: uuid,
+      ubicacionUuid: 'ub-1',
+      descripcion: 'Mant $uuid',
+      fecha: null,
+      fechaProgramada: fechaProgramada,
+      tecnico: null,
+      urgente: urgente,
+      estado: 'Pendiente',
+      tipo: 'Preventivo',
+      categoria: null,
+      recordatorioUuid: null,
+      finalizadoDesde: null,
+      motivoRechazo: null,
+      pausadoHasta: null,
+      fechaCreacion: '2026-12-01T00:00:00Z',
+      fechaModificacion: '2026-12-01T00:00:00Z',
+    );
 
 ProductoDto _prod(String uuid, {bool bajo = true}) => ProductoDto(
   uuid: uuid,
@@ -188,18 +161,18 @@ void main() {
 
   AvisoController build({
     _FakeAuthService? auth,
-    _FakeRecordatorioApi? recs,
-    _FakeNotaApi? notas,
-    _FakeMaintenanceApi? mant,
-    _FakeInventoryApi? inv,
+    _FakeRecordatorioRepo? recs,
+    _FakeNotaRepo? notas,
+    _FakeMaintenanceRepo? mant,
+    _FakeInventoryRepo? inv,
     void Function()? onPauseChanged,
   }) {
     return AvisoController(
       auth: auth ?? _FakeAuthService(),
-      maintenanceApi: mant ?? _FakeMaintenanceApi(),
-      notaApi: notas ?? _FakeNotaApi(),
-      recordatorioApi: recs ?? _FakeRecordatorioApi(),
-      inventoryApi: inv ?? _FakeInventoryApi(),
+      maintenanceRepo: mant ?? _FakeMaintenanceRepo(),
+      notaRepo: notas ?? _FakeNotaRepo(),
+      recordatorioRepo: recs ?? _FakeRecordatorioRepo(),
+      inventoryRepo: inv ?? _FakeInventoryRepo(),
       onPauseChanged: onPauseChanged,
     );
   }
@@ -215,14 +188,11 @@ void main() {
   });
 
   test('load cuenta los 4 tipos', () async {
-    final recs = _FakeRecordatorioApi()
-      ..items = [_rec('r-1', fecha: fechaFutura)];
-    final notas = _FakeNotaApi()..items = [_nota('n-1'), _nota('n-2')];
-    final mant = _FakeMaintenanceApi()
+    final recs = _FakeRecordatorioRepo()..items = [_rec('r-1', fecha: fechaFutura)];
+    final notas = _FakeNotaRepo()..items = [_nota('n-1'), _nota('n-2')];
+    final mant = _FakeMaintenanceRepo()
       ..items = [_mant('m-1', fechaProgramada: fechaFutura, urgente: true)];
-    final inv = _FakeInventoryApi()
-      ..productos = [_prod('p-1')]
-      ..repuestos = const [];
+    final inv = _FakeInventoryRepo()..productos = [_prod('p-1')];
     final ctrl = build(recs: recs, notas: notas, mant: mant, inv: inv);
 
     await ctrl.load();
@@ -236,7 +206,7 @@ void main() {
   });
 
   test('mantenimiento NO urgente no cuenta', () async {
-    final mant = _FakeMaintenanceApi()
+    final mant = _FakeMaintenanceRepo()
       ..items = [_mant('m-1', fechaProgramada: fechaFutura, urgente: false)];
     final ctrl = build(mant: mant);
     await ctrl.load();
@@ -245,7 +215,7 @@ void main() {
 
   test('recordatorio fuera del horizonte (más de 7 días) no cuenta', () async {
     final lejano = DateTime.now().add(const Duration(days: 15));
-    final recs = _FakeRecordatorioApi()
+    final recs = _FakeRecordatorioRepo()
       ..items = [_rec('r-1', fecha: lejano.toIso8601String().substring(0, 10))];
     final ctrl = build(recs: recs);
     await ctrl.load();
@@ -277,7 +247,7 @@ void main() {
   });
 
   test('markSeen oculta el banner hasta reset', () async {
-    final notas = _FakeNotaApi()..items = [_nota('n-1')];
+    final notas = _FakeNotaRepo()..items = [_nota('n-1')];
     final ctrl = build(notas: notas);
     await ctrl.load();
     expect(ctrl.showBanner, isTrue);
@@ -287,7 +257,7 @@ void main() {
   });
 
   test('isPaused oculta el banner', () async {
-    final notas = _FakeNotaApi()..items = [_nota('n-1')];
+    final notas = _FakeNotaRepo()..items = [_nota('n-1')];
     final ctrl = build(notas: notas);
     await ctrl.load();
     expect(ctrl.showBanner, isTrue);

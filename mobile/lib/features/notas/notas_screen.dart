@@ -150,9 +150,8 @@ class _NotasScreenState extends State<NotasScreen> {
       });
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo actualizar: $e')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('No se pudo actualizar: $e')));
     }
   }
 
@@ -300,11 +299,7 @@ class _NotaCard extends StatelessWidget {
   final VoidCallback? onTap;
   final VoidCallback? onToggleCompletada;
 
-  const _NotaCard({
-    required this.item,
-    this.onTap,
-    this.onToggleCompletada,
-  });
+  const _NotaCard({required this.item, this.onTap, this.onToggleCompletada});
 
   @override
   Widget build(BuildContext context) {
@@ -362,13 +357,16 @@ class _NotaCard extends StatelessWidget {
                   ),
                   const SizedBox(width: 8),
                   Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
                     decoration: BoxDecoration(
                       color: prioColor.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(
-                          color: prioColor.withValues(alpha: 0.4)),
+                        color: prioColor.withValues(alpha: 0.4),
+                      ),
                     ),
                     child: Text(
                       item.prioridad.toUpperCase(),
@@ -402,10 +400,7 @@ class _NotaCard extends StatelessWidget {
                     runSpacing: 4,
                     children: [
                       if (fechaHora.isNotEmpty)
-                        _MetaChip(
-                          icon: Icons.event_outlined,
-                          text: fechaHora,
-                        ),
+                        _MetaChip(icon: Icons.event_outlined, text: fechaHora),
                       if (item.pausadoHasta != null &&
                           item.pausadoHasta!.isNotEmpty)
                         _MetaChip(
@@ -452,8 +447,9 @@ class _MetaChip extends StatelessWidget {
         const SizedBox(width: 4),
         Text(
           text,
-          style: theme.textTheme.bodySmall
-              ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
         ),
       ],
     );
@@ -469,7 +465,7 @@ class _ErrorView extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -481,8 +477,9 @@ class _ErrorView extends StatelessWidget {
             Text(
               error.toString(),
               textAlign: TextAlign.center,
-              style: theme.textTheme.bodySmall
-                  ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
             const SizedBox(height: 16),
             FilledButton.icon(
@@ -510,22 +507,27 @@ class _EmptyView extends StatelessWidget {
         physics: const AlwaysScrollableScrollPhysics(),
         children: [
           const SizedBox(height: 120),
-          Icon(Icons.sticky_note_2_outlined,
-              size: 64, color: theme.colorScheme.onSurfaceVariant),
+          Icon(
+            Icons.sticky_note_2_outlined,
+            size: 64,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
           const SizedBox(height: 8),
           Center(
             child: Text(
               'Sin notas',
-              style: theme.textTheme.titleMedium
-                  ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              style: theme.textTheme.titleMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
           ),
           const SizedBox(height: 4),
           Center(
             child: Text(
               'Prueba con otro filtro',
-              style: theme.textTheme.bodySmall
-                  ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
           ),
         ],

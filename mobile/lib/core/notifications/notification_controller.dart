@@ -3,18 +3,18 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../data/auth/auth_service.dart';
-import '../../data/maintenance/maintenance_api.dart';
-import '../../data/notas/nota_api.dart';
-import '../../data/recordatorios/recordatorio_api.dart';
+import '../../data/maintenance/maintenance_local_repository.dart';
+import '../../data/notas/nota_local_repository.dart';
+import '../../data/recordatorios/recordatorio_local_repository.dart';
 import '../avisos/aviso_controller.dart';
 import 'notification_service.dart';
 
 class NotificationController extends ChangeNotifier {
   final AuthService _auth;
   final NotificationService _service;
-  final MaintenanceApi _maintenanceApi;
-  final NotaApi _notaApi;
-  final RecordatorioApi _recordatorioApi;
+  final MaintenanceLocalRepository _maintenanceRepo;
+  final NotaLocalRepository _notaRepo;
+  final RecordatorioLocalRepository _recordatorioRepo;
 
   static const _kPrefChannelPrefix = 'notif_channel_';
   static const _kPrefLastReprogram = 'notif_last_reprogram_at';
@@ -34,14 +34,14 @@ class NotificationController extends ChangeNotifier {
   NotificationController({
     required AuthService auth,
     required NotificationService service,
-    required MaintenanceApi maintenanceApi,
-    required NotaApi notaApi,
-    required RecordatorioApi recordatorioApi,
+    required MaintenanceLocalRepository maintenanceRepo,
+    required NotaLocalRepository notaRepo,
+    required RecordatorioLocalRepository recordatorioRepo,
   })  : _auth = auth,
         _service = service,
-        _maintenanceApi = maintenanceApi,
-        _notaApi = notaApi,
-        _recordatorioApi = recordatorioApi {
+        _maintenanceRepo = maintenanceRepo,
+        _notaRepo = notaRepo,
+        _recordatorioRepo = recordatorioRepo {
     _wasAuthenticated = auth.isAuthenticated;
     _auth.addListener(_onAuthChanged);
   }
@@ -157,7 +157,7 @@ class NotificationController extends ChangeNotifier {
   }
 
   Future<int> _scheduleRecordatorios(DateTime now) async {
-    final res = await _recordatorioApi.list(activo: true, pageSize: 200);
+    final res = await _recordatorioRepo.list(activo: true, pageSize: 200);
     var count = 0;
     for (final r in res.items) {
       final date = _parseDate(r.fecha);
@@ -180,8 +180,8 @@ class NotificationController extends ChangeNotifier {
   }
 
   Future<int> _scheduleNotas(DateTime now) async {
-    final res =
-        await _notaApi.list(completada: false, prioridad: 'alta', pageSize: 200);
+    final res = await _notaRepo.list(
+        completada: false, prioridad: 'alta', pageSize: 200);
     var count = 0;
     for (final n in res.items) {
       final date = _parseDate(n.fecha);
@@ -206,8 +206,7 @@ class NotificationController extends ChangeNotifier {
   }
 
   Future<int> _scheduleTareas(DateTime now) async {
-    final res =
-        await _maintenanceApi.list(estado: 'Pendiente', pageSize: 200);
+    final res = await _maintenanceRepo.list(estado: 'Pendiente', pageSize: 200);
     var count = 0;
     for (final m in res.items) {
       if (!m.urgente) continue;

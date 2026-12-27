@@ -2,12 +2,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import 'package:residencia_mobile/data/inventory/inventory_api.dart';
+import 'package:residencia_mobile/data/inventory/inventory_local_repository.dart';
 import 'package:residencia_mobile/data/inventory/inventory_models.dart';
 import 'package:residencia_mobile/data/maintenance/maintenance_models.dart';
 import 'package:residencia_mobile/features/inventory/inventory_screen.dart';
 
-class _FakeInventoryApi implements InventoryApi {
+class _FakeInventoryRepo implements InventoryLocalRepository {
   Future<PagedResult<ProductoDto>> Function(
       int page, bool? bajo, String? search)? onProductos;
   Future<PagedResult<RepuestoDto>> Function(
@@ -61,22 +61,22 @@ RepuestoDto _rep(String uuid, {bool bajo = false}) => RepuestoDto(
       fechaModificacion: '2026-12-01T00:00:00Z',
     );
 
-Widget _wrap(InventoryApi api) {
-  return Provider<InventoryApi>.value(
-    value: api,
+Widget _wrap(InventoryLocalRepository repo) {
+  return Provider<InventoryLocalRepository>.value(
+    value: repo,
     child: const MaterialApp(home: InventoryScreen()),
   );
 }
 
 void main() {
   testWidgets('muestra tabs Productos y Repuestos', (tester) async {
-    final api = _FakeInventoryApi();
-    api.onProductos = (_, _, _) async =>
+    final repo = _FakeInventoryRepo();
+    repo.onProductos = (_, _, _) async =>
         const PagedResult(items: [], page: 1, pageSize: 20, total: 0);
-    api.onRepuestos = (_, _, _) async =>
+    repo.onRepuestos = (_, _, _) async =>
         const PagedResult(items: [], page: 1, pageSize: 20, total: 0);
 
-    await tester.pumpWidget(_wrap(api));
+    await tester.pumpWidget(_wrap(repo));
     await tester.pumpAndSettle();
 
     expect(find.text('Productos'), findsOneWidget);
@@ -85,17 +85,17 @@ void main() {
 
   testWidgets('muestra productos con badge Bajo mínimo si aplica',
       (tester) async {
-    final api = _FakeInventoryApi();
-    api.onProductos = (_, _, _) async => PagedResult(
+    final repo = _FakeInventoryRepo();
+    repo.onProductos = (_, _, _) async => PagedResult(
           items: [_prod('a', bajo: true), _prod('b', bajo: false)],
           page: 1,
           pageSize: 20,
           total: 2,
         );
-    api.onRepuestos = (_, _, _) async =>
+    repo.onRepuestos = (_, _, _) async =>
         const PagedResult(items: [], page: 1, pageSize: 20, total: 0);
 
-    await tester.pumpWidget(_wrap(api));
+    await tester.pumpWidget(_wrap(repo));
     await tester.pumpAndSettle();
 
     expect(find.text('Producto a'), findsOneWidget);
@@ -104,17 +104,17 @@ void main() {
   });
 
   testWidgets('cambiar a tab Repuestos carga repuestos', (tester) async {
-    final api = _FakeInventoryApi();
-    api.onProductos = (_, _, _) async =>
+    final repo = _FakeInventoryRepo();
+    repo.onProductos = (_, _, _) async =>
         const PagedResult(items: [], page: 1, pageSize: 20, total: 0);
-    api.onRepuestos = (_, _, _) async => PagedResult(
+    repo.onRepuestos = (_, _, _) async => PagedResult(
           items: [_rep('r1', bajo: true)],
           page: 1,
           pageSize: 20,
           total: 1,
         );
 
-    await tester.pumpWidget(_wrap(api));
+    await tester.pumpWidget(_wrap(repo));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Repuestos'));
@@ -125,47 +125,47 @@ void main() {
 
   testWidgets('filtro "Solo bajo mínimo" dispara nueva petición',
       (tester) async {
-    final api = _FakeInventoryApi();
-    api.onProductos = (_, _, _) async =>
+    final repo = _FakeInventoryRepo();
+    repo.onProductos = (_, _, _) async =>
         const PagedResult(items: [], page: 1, pageSize: 20, total: 0);
-    api.onRepuestos = (_, _, _) async =>
+    repo.onRepuestos = (_, _, _) async =>
         const PagedResult(items: [], page: 1, pageSize: 20, total: 0);
 
-    await tester.pumpWidget(_wrap(api));
+    await tester.pumpWidget(_wrap(repo));
     await tester.pumpAndSettle();
-    expect(api.productosBajos, [null]);
+    expect(repo.productosBajos, [null]);
 
     await tester.tap(find.widgetWithText(FilterChip, 'Solo bajo mínimo'));
     await tester.pumpAndSettle();
-    expect(api.productosBajos, [null, true]);
+    expect(repo.productosBajos, [null, true]);
   });
 
   testWidgets('búsqueda dispara nueva petición al pulsar enter',
       (tester) async {
-    final api = _FakeInventoryApi();
-    api.onProductos = (_, _, _) async =>
+    final repo = _FakeInventoryRepo();
+    repo.onProductos = (_, _, _) async =>
         const PagedResult(items: [], page: 1, pageSize: 20, total: 0);
-    api.onRepuestos = (_, _, _) async =>
+    repo.onRepuestos = (_, _, _) async =>
         const PagedResult(items: [], page: 1, pageSize: 20, total: 0);
 
-    await tester.pumpWidget(_wrap(api));
+    await tester.pumpWidget(_wrap(repo));
     await tester.pumpAndSettle();
-    expect(api.productosSearches, [null]);
+    expect(repo.productosSearches, [null]);
 
     await tester.enterText(find.byType(TextField).first, 'lejía');
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pumpAndSettle();
 
-    expect(api.productosSearches, [null, 'lejía']);
+    expect(repo.productosSearches, [null, 'lejía']);
   });
 
-  testWidgets('muestra error si la API falla', (tester) async {
-    final api = _FakeInventoryApi();
-    api.onProductos = (_, _, _) async => throw Exception('boom');
-    api.onRepuestos = (_, _, _) async =>
+  testWidgets('muestra error si el repo falla', (tester) async {
+    final repo = _FakeInventoryRepo();
+    repo.onProductos = (_, _, _) async => throw Exception('boom');
+    repo.onRepuestos = (_, _, _) async =>
         const PagedResult(items: [], page: 1, pageSize: 20, total: 0);
 
-    await tester.pumpWidget(_wrap(api));
+    await tester.pumpWidget(_wrap(repo));
     await tester.pumpAndSettle();
 
     expect(find.text('No se pudo cargar'), findsOneWidget);

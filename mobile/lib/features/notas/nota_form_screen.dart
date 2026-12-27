@@ -129,10 +129,7 @@ class _NotaFormScreenState extends State<NotaFormScreen> {
     try {
       final parts = s.split(':');
       if (parts.length < 2) return null;
-      return TimeOfDay(
-        hour: int.parse(parts[0]),
-        minute: int.parse(parts[1]),
-      );
+      return TimeOfDay(hour: int.parse(parts[0]), minute: int.parse(parts[1]));
     } catch (_) {
       return null;
     }
@@ -186,8 +183,9 @@ class _NotaFormScreenState extends State<NotaFormScreen> {
       final desc = _descCtrl.text.trim();
       final fechaStr = _fecha == null ? null : _fmtDate(_fecha!);
       final horaStr = _hora == null ? null : _fmtTime(_hora!);
-      final pausadoStr =
-          _pausadoHasta == null ? null : _fmtDate(_pausadoHasta!);
+      final pausadoStr = _pausadoHasta == null
+          ? null
+          : _fmtDate(_pausadoHasta!);
 
       if (_isEdit) {
         await repo.update(
@@ -229,7 +227,8 @@ class _NotaFormScreenState extends State<NotaFormScreen> {
   @override
   Widget build(BuildContext context) {
     final title = _isEdit ? 'Editar nota' : 'Nueva nota';
-    final showBottomBar = !_loadingUbi &&
+    final showBottomBar =
+        !_loadingUbi &&
         _ubiError == null &&
         !_loadingExisting &&
         _loadError == null;
@@ -249,8 +248,9 @@ class _NotaFormScreenState extends State<NotaFormScreen> {
                     Expanded(
                       child: Text(
                         title,
-                        style: theme.textTheme.titleMedium
-                            ?.copyWith(fontWeight: FontWeight.w600),
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -285,7 +285,10 @@ class _NotaFormScreenState extends State<NotaFormScreen> {
     }
     if (_ubiError != null) {
       return _buildError(
-          'No se pudieron cargar las ubicaciones', _ubiError!, _loadAll);
+        'No se pudieron cargar las ubicaciones',
+        _ubiError!,
+        _loadAll,
+      );
     }
     if (_loadError != null) {
       return _buildError('No se pudo cargar la nota', _loadError!, _loadAll);
@@ -296,7 +299,7 @@ class _NotaFormScreenState extends State<NotaFormScreen> {
   Widget _buildError(String title, Object error, VoidCallback onRetry) {
     final theme = Theme.of(context);
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -308,8 +311,9 @@ class _NotaFormScreenState extends State<NotaFormScreen> {
             Text(
               error.toString(),
               textAlign: TextAlign.center,
-              style: theme.textTheme.bodySmall
-                  ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
             const SizedBox(height: 16),
             FilledButton.icon(
@@ -341,14 +345,17 @@ class _NotaFormScreenState extends State<NotaFormScreen> {
                 ),
                 child: Row(
                   children: [
-                    Icon(Icons.error_outline,
-                        color: theme.colorScheme.onErrorContainer),
+                    Icon(
+                      Icons.error_outline,
+                      color: theme.colorScheme.onErrorContainer,
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         _submitError!,
                         style: TextStyle(
-                            color: theme.colorScheme.onErrorContainer),
+                          color: theme.colorScheme.onErrorContainer,
+                        ),
                       ),
                     ),
                   ],
@@ -451,7 +458,8 @@ class _NotaFormScreenState extends State<NotaFormScreen> {
                       _fecha == null ? 'Sin fecha' : _fmtDate(_fecha!),
                       style: _fecha == null
                           ? theme.textTheme.bodyMedium?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant)
+                              color: theme.colorScheme.onSurfaceVariant,
+                            )
                           : theme.textTheme.bodyMedium,
                     ),
                   ),
@@ -479,7 +487,8 @@ class _NotaFormScreenState extends State<NotaFormScreen> {
                       _hora == null ? 'Sin hora' : _fmtTime(_hora!),
                       style: _hora == null
                           ? theme.textTheme.bodyMedium?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant)
+                              color: theme.colorScheme.onSurfaceVariant,
+                            )
                           : theme.textTheme.bodyMedium,
                     ),
                   ),
@@ -501,15 +510,17 @@ class _NotaFormScreenState extends State<NotaFormScreen> {
                 value: null,
                 child: Text('(Sin ubicación)'),
               ),
-              ...ubicaciones.map((u) => DropdownMenuItem<String?>(
-                    value: u.uuid,
-                    child: Text(
-                      u.planta != null && u.planta!.isNotEmpty
-                          ? '${u.nombre} · ${u.planta}'
-                          : u.nombre,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  )),
+              ...ubicaciones.map(
+                (u) => DropdownMenuItem<String?>(
+                  value: u.uuid,
+                  child: Text(
+                    u.planta != null && u.planta!.isNotEmpty
+                        ? '${u.nombre} · ${u.planta}'
+                        : u.nombre,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
             ],
             onChanged: (v) => setState(() => _ubicacionUuid = v),
           ),
@@ -527,8 +538,7 @@ class _NotaFormScreenState extends State<NotaFormScreen> {
                       ? IconButton(
                           tooltip: 'Quitar',
                           icon: const Icon(Icons.clear),
-                          onPressed: () =>
-                              setState(() => _pausadoHasta = null),
+                          onPressed: () => setState(() => _pausadoHasta = null),
                         )
                       : null,
                 ),
@@ -538,7 +548,8 @@ class _NotaFormScreenState extends State<NotaFormScreen> {
                       : _fmtDate(_pausadoHasta!),
                   style: _pausadoHasta == null
                       ? theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant)
+                          color: theme.colorScheme.onSurfaceVariant,
+                        )
                       : theme.textTheme.bodyMedium,
                 ),
               ),

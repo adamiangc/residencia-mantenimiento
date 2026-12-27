@@ -3,21 +3,25 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'package:residencia_mobile/data/maintenance/maintenance_models.dart';
-import 'package:residencia_mobile/data/notas/nota_api.dart';
+import 'package:residencia_mobile/data/notas/nota_local_repository.dart';
 import 'package:residencia_mobile/data/notas/nota_models.dart';
-import 'package:residencia_mobile/data/ubicaciones/ubicacion_api.dart';
+import 'package:residencia_mobile/data/ubicaciones/ubicacion_local_repository.dart';
 import 'package:residencia_mobile/data/ubicaciones/ubicacion_models.dart';
 import 'package:residencia_mobile/features/notas/nota_form_screen.dart';
 
-class _FakeUbicacionApi implements UbicacionApi {
-  _FakeUbicacionApi(this._items);
+class _FakeUbicacionRepo implements UbicacionLocalRepository {
+  _FakeUbicacionRepo(this._items);
   final List<UbicacionDto> _items;
 
   @override
-  Future<List<UbicacionDto>> list({int pageSize = 200}) async => _items;
+  Future<List<UbicacionDto>> list() async => _items;
+
+  @override
+  Future<UbicacionDto?> getByUuid(String uuid) async =>
+      _items.where((u) => u.uuid == uuid).firstOrNull;
 }
 
-class _FakeNotaApi implements NotaApi {
+class _FakeNotaRepo implements NotaLocalRepository {
   int createCalls = 0;
   Map<String, dynamic>? lastCreate;
   Future<NotaDto> Function(String uuid)? onGet;
@@ -26,10 +30,10 @@ class _FakeNotaApi implements NotaApi {
   Future<NotaDto> create({
     required String titulo,
     String? descripcion,
+    String prioridad = 'media',
+    String? ubicacionUuid,
     String? fecha,
     String? hora,
-    required String prioridad,
-    String? ubicacionUuid,
   }) async {
     createCalls++;
     lastCreate = {
@@ -48,12 +52,12 @@ class _FakeNotaApi implements NotaApi {
     String uuid, {
     required String titulo,
     String? descripcion,
-    String? fecha,
-    String? hora,
     required String prioridad,
     String? ubicacionUuid,
-    required bool completada,
+    String? fecha,
+    String? hora,
     String? pausadoHasta,
+    bool? completada,
   }) => throw UnimplementedError();
 
   @override
@@ -67,6 +71,7 @@ class _FakeNotaApi implements NotaApi {
     bool? completada,
     String? prioridad,
     String? ubicacionUuid,
+    String? q,
   }) async => const PagedResult(items: [], page: 1, pageSize: 20, total: 0);
 
   @override
@@ -74,6 +79,13 @@ class _FakeNotaApi implements NotaApi {
     if (onGet != null) return onGet!(uuid);
     throw UnimplementedError();
   }
+
+  @override
+  Future<NotaDto> pausarNotificaciones(String uuid, String? hasta) =>
+      throw UnimplementedError();
+
+  @override
+  Future<void> delete(String uuid) => throw UnimplementedError();
 }
 
 UbicacionDto _ubi(String uuid, String nombre, {String? planta}) => UbicacionDto(
@@ -114,25 +126,28 @@ NotaDto _dtoEdit() => const NotaDto(
   fechaModificacion: '2026-12-01T00:00:00Z',
 );
 
-Widget _wrap({required NotaApi notaApi, required UbicacionApi ubicApi}) {
+Widget _wrap({
+  required NotaLocalRepository notaRepo,
+  required UbicacionLocalRepository ubicRepo,
+}) {
   return MultiProvider(
     providers: [
-      Provider<NotaApi>.value(value: notaApi),
-      Provider<UbicacionApi>.value(value: ubicApi),
+      Provider<NotaLocalRepository>.value(value: notaRepo),
+      Provider<UbicacionLocalRepository>.value(value: ubicRepo),
     ],
     child: const MaterialApp(home: NotaFormScreen()),
   );
 }
 
 Widget _wrapForm({
-  required NotaApi notaApi,
-  required UbicacionApi ubicApi,
+  required NotaLocalRepository notaRepo,
+  required UbicacionLocalRepository ubicRepo,
   String? uuid,
 }) {
   return MultiProvider(
     providers: [
-      Provider<NotaApi>.value(value: notaApi),
-      Provider<UbicacionApi>.value(value: ubicApi),
+      Provider<NotaLocalRepository>.value(value: notaRepo),
+      Provider<UbicacionLocalRepository>.value(value: ubicRepo),
     ],
     child: MaterialApp(home: NotaFormScreen(uuid: uuid)),
   );
@@ -142,13 +157,13 @@ void main() {
   testWidgets('carga ubicaciones y muestra los campos del formulario', (
     tester,
   ) async {
-    final ubicApi = _FakeUbicacionApi([
+    final ubicRepo = _FakeUbicacionRepo([
       _ubi('ub-1', 'Sala A', planta: 'Baja'),
       _ubi('ub-2', 'Caldera'),
     ]);
-    final notaApi = _FakeNotaApi();
+    final notaRepo = _FakeNotaRepo();
 
-    await tester.pumpWidget(_wrap(notaApi: notaApi, ubicApi: ubicApi));
+    await tester.pumpWidget(_wrap(notaRepo: notaRepo, ubicRepo: ubicRepo));
     await tester.pumpAndSettle();
 
     expect(find.text('Nueva nota'), findsOneWidget);
@@ -164,30 +179,30 @@ void main() {
     expect(find.text('Completada'), findsNothing);
   });
 
-  testWidgets('validación vacía: no llama a la API', (tester) async {
-    final ubicApi = _FakeUbicacionApi([_ubi('ub-1', 'Sala A')]);
-    final notaApi = _FakeNotaApi();
+  testWidgets('validación vacía: no llama al repo', (tester) async {
+    final ubicRepo = _FakeUbicacionRepo([_ubi('ub-1', 'Sala A')]);
+    final notaRepo = _FakeNotaRepo();
 
-    await tester.pumpWidget(_wrap(notaApi: notaApi, ubicApi: ubicApi));
+    await tester.pumpWidget(_wrap(notaRepo: notaRepo, ubicRepo: ubicRepo));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Crear nota'));
     await tester.pumpAndSettle();
 
-    expect(notaApi.createCalls, 0);
+    expect(notaRepo.createCalls, 0);
     expect(find.text('Introduce un título'), findsOneWidget);
   });
 
   testWidgets('modo edición: precarga los campos', (tester) async {
-    final ubicApi = _FakeUbicacionApi([
+    final ubicRepo = _FakeUbicacionRepo([
       _ubi('ub-1', 'Sala A', planta: 'Baja'),
       _ubi('ub-2', 'Caldera'),
     ]);
-    final notaApi = _FakeNotaApi();
-    notaApi.onGet = (_) async => _dtoEdit();
+    final notaRepo = _FakeNotaRepo();
+    notaRepo.onGet = (_) async => _dtoEdit();
 
     await tester.pumpWidget(
-      _wrapForm(notaApi: notaApi, ubicApi: ubicApi, uuid: 'n-1'),
+      _wrapForm(notaRepo: notaRepo, ubicRepo: ubicRepo, uuid: 'n-1'),
     );
     await tester.pumpAndSettle();
 
@@ -218,11 +233,12 @@ void main() {
     );
     expect(find.text('Completada'), findsOneWidget);
   });
-  testWidgets('submit create envía payload correcto', (tester) async {
-    final ubicApi = _FakeUbicacionApi([_ubi('ub-1', 'Sala A')]);
-    final notaApi = _FakeNotaApi();
 
-    await tester.pumpWidget(_wrap(notaApi: notaApi, ubicApi: ubicApi));
+  testWidgets('submit create envía payload correcto', (tester) async {
+    final ubicRepo = _FakeUbicacionRepo([_ubi('ub-1', 'Sala A')]);
+    final notaRepo = _FakeNotaRepo();
+
+    await tester.pumpWidget(_wrap(notaRepo: notaRepo, ubicRepo: ubicRepo));
     await tester.pumpAndSettle();
 
     await tester.enterText(
@@ -232,8 +248,8 @@ void main() {
     await tester.tap(find.text('Crear nota'));
     await tester.pumpAndSettle();
 
-    expect(notaApi.createCalls, 1);
-    expect(notaApi.lastCreate!['titulo'], 'Nota test');
-    expect(notaApi.lastCreate!['prioridad'], 'media');
+    expect(notaRepo.createCalls, 1);
+    expect(notaRepo.lastCreate!['titulo'], 'Nota test');
+    expect(notaRepo.lastCreate!['prioridad'], 'media');
   });
 }

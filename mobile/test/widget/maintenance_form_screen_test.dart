@@ -4,20 +4,24 @@ import 'package:provider/provider.dart';
 
 import 'package:residencia_mobile/data/maintenance/maintenance_local_repository.dart';
 import 'package:residencia_mobile/data/maintenance/maintenance_models.dart';
-import 'package:residencia_mobile/data/ubicaciones/ubicacion_api.dart';
+import 'package:residencia_mobile/data/ubicaciones/ubicacion_local_repository.dart';
 import 'package:residencia_mobile/data/ubicaciones/ubicacion_models.dart';
 import 'package:residencia_mobile/features/maintenance/maintenance_form_screen.dart';
 
-class _FakeUbicacionApi implements UbicacionApi {
-  _FakeUbicacionApi(this._items, {this.throwError = false});
+class _FakeUbicacionRepo implements UbicacionLocalRepository {
+  _FakeUbicacionRepo(this._items, {this.throwError = false});
   final List<UbicacionDto> _items;
   final bool throwError;
 
   @override
-  Future<List<UbicacionDto>> list({int pageSize = 200}) async {
+  Future<List<UbicacionDto>> list() async {
     if (throwError) throw Exception('fallo simulado');
     return _items;
   }
+
+  @override
+  Future<UbicacionDto?> getByUuid(String uuid) async =>
+      _items.where((u) => u.uuid == uuid).firstOrNull;
 }
 
 class _FakeMaintenanceLocalRepository implements MaintenanceLocalRepository {
@@ -153,12 +157,12 @@ MantenimientoDto _dtoEdit() => MantenimientoDto(
 
 Widget _wrap({
   required MaintenanceLocalRepository maintApi,
-  required UbicacionApi ubicApi,
+  required UbicacionLocalRepository ubicRepo,
 }) {
   return MultiProvider(
     providers: [
       Provider<MaintenanceLocalRepository>.value(value: maintApi),
-      Provider<UbicacionApi>.value(value: ubicApi),
+      Provider<UbicacionLocalRepository>.value(value: ubicRepo),
     ],
     child: const MaterialApp(home: MaintenanceFormScreen()),
   );
@@ -166,13 +170,13 @@ Widget _wrap({
 
 Widget _wrapForm({
   required MaintenanceLocalRepository maintApi,
-  required UbicacionApi ubicApi,
+  required UbicacionLocalRepository ubicRepo,
   String? uuid,
 }) {
   return MultiProvider(
     providers: [
       Provider<MaintenanceLocalRepository>.value(value: maintApi),
-      Provider<UbicacionApi>.value(value: ubicApi),
+      Provider<UbicacionLocalRepository>.value(value: ubicRepo),
     ],
     child: MaterialApp(home: MaintenanceFormScreen(uuid: uuid)),
   );
@@ -181,13 +185,13 @@ Widget _wrapForm({
 void main() {
   testWidgets('carga ubicaciones y muestra los campos del formulario',
       (tester) async {
-    final ubicApi = _FakeUbicacionApi([
+    final ubicRepo = _FakeUbicacionRepo([
       _ubi('ub-1', 'Sala A', planta: 'Baja'),
       _ubi('ub-2', 'Caldera'),
     ]);
     final maintApi = _FakeMaintenanceLocalRepository();
 
-    await tester.pumpWidget(_wrap(maintApi: maintApi, ubicApi: ubicApi));
+    await tester.pumpWidget(_wrap(maintApi: maintApi, ubicRepo: ubicRepo));
     await tester.pumpAndSettle();
 
     expect(find.text('Nuevo mantenimiento'), findsOneWidget);
@@ -211,10 +215,10 @@ void main() {
 
   testWidgets('validación vacía: no llama al repo y muestra errores',
       (tester) async {
-    final ubicApi = _FakeUbicacionApi([_ubi('ub-1', 'Sala A')]);
+    final ubicRepo = _FakeUbicacionRepo([_ubi('ub-1', 'Sala A')]);
     final maintApi = _FakeMaintenanceLocalRepository();
 
-    await tester.pumpWidget(_wrap(maintApi: maintApi, ubicApi: ubicApi));
+    await tester.pumpWidget(_wrap(maintApi: maintApi, ubicRepo: ubicRepo));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Crear mantenimiento'));
@@ -227,10 +231,10 @@ void main() {
 
   testWidgets('error de carga de ubicaciones muestra Reintentar',
       (tester) async {
-    final ubicApi = _FakeUbicacionApi([], throwError: true);
+    final ubicRepo = _FakeUbicacionRepo([], throwError: true);
     final maintApi = _FakeMaintenanceLocalRepository();
 
-    await tester.pumpWidget(_wrap(maintApi: maintApi, ubicApi: ubicApi));
+    await tester.pumpWidget(_wrap(maintApi: maintApi, ubicRepo: ubicRepo));
     await tester.pumpAndSettle();
 
     expect(find.text('No se pudieron cargar las ubicaciones'), findsOneWidget);
@@ -239,7 +243,7 @@ void main() {
 
   testWidgets('modo edición: precarga los campos con los datos existentes',
       (tester) async {
-    final ubicApi = _FakeUbicacionApi([
+    final ubicRepo = _FakeUbicacionRepo([
       _ubi('ub-1', 'Sala A', planta: 'Baja'),
       _ubi('ub-2', 'Caldera'),
     ]);
@@ -247,7 +251,7 @@ void main() {
     maintApi.onGet = (uuid) async => _dtoEdit();
 
     await tester.pumpWidget(
-      _wrapForm(maintApi: maintApi, ubicApi: ubicApi, uuid: 'mant-1'),
+      _wrapForm(maintApi: maintApi, ubicRepo: ubicRepo, uuid: 'mant-1'),
     );
     await tester.pumpAndSettle();
 

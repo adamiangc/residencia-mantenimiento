@@ -6,13 +6,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:residencia_mobile/core/avisos/aviso_controller.dart';
 import 'package:residencia_mobile/data/auth/auth_repository.dart';
 import 'package:residencia_mobile/data/auth/auth_service.dart';
-import 'package:residencia_mobile/data/inventory/inventory_api.dart';
+import 'package:residencia_mobile/data/inventory/inventory_local_repository.dart';
 import 'package:residencia_mobile/data/inventory/inventory_models.dart';
-import 'package:residencia_mobile/data/maintenance/maintenance_api.dart';
+import 'package:residencia_mobile/data/maintenance/maintenance_local_repository.dart';
 import 'package:residencia_mobile/data/maintenance/maintenance_models.dart';
-import 'package:residencia_mobile/data/notas/nota_api.dart';
+import 'package:residencia_mobile/data/notas/nota_local_repository.dart';
 import 'package:residencia_mobile/data/notas/nota_models.dart';
-import 'package:residencia_mobile/data/recordatorios/recordatorio_api.dart';
+import 'package:residencia_mobile/data/recordatorios/recordatorio_local_repository.dart';
 import 'package:residencia_mobile/data/recordatorios/recordatorio_models.dart';
 import 'package:residencia_mobile/features/home/widgets/aviso_banner.dart';
 
@@ -29,7 +29,7 @@ class _FakeAuthService extends AuthService {
   bool get isAuthenticated => true;
 }
 
-class _FakeNotaApi implements NotaApi {
+class _FakeNotaRepo implements NotaLocalRepository {
   List<NotaDto> items = const [];
   @override
   Future<PagedResult<NotaDto>> list({
@@ -38,26 +38,24 @@ class _FakeNotaApi implements NotaApi {
     bool? completada,
     String? prioridad,
     String? ubicacionUuid,
-  }) async =>
-      PagedResult(
-          items: items, page: 1, pageSize: pageSize, total: items.length);
+    String? q,
+  }) async => PagedResult(items: items, page: 1, pageSize: pageSize, total: items.length);
   @override
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }
 
-class _EmptyRecordatorioApi implements RecordatorioApi {
+class _EmptyRecordatorioRepo implements RecordatorioLocalRepository {
   @override
   Future<PagedResult<RecordatorioDto>> list({
     int page = 1,
     int pageSize = 20,
     bool? activo,
-  }) async =>
-      PagedResult(items: const [], page: 1, pageSize: pageSize, total: 0);
+  }) async => PagedResult(items: const [], page: 1, pageSize: pageSize, total: 0);
   @override
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }
 
-class _EmptyMantApi implements MaintenanceApi {
+class _EmptyMantRepo implements MaintenanceLocalRepository {
   @override
   Future<PagedResult<MantenimientoDto>> list({
     int page = 1,
@@ -66,54 +64,51 @@ class _EmptyMantApi implements MaintenanceApi {
     String? fechaInicio,
     String? fechaFin,
     String? tecnico,
-  }) async =>
-      PagedResult(items: const [], page: 1, pageSize: pageSize, total: 0);
+  }) async => PagedResult(items: const [], page: 1, pageSize: pageSize, total: 0);
   @override
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }
 
-class _EmptyInvApi implements InventoryApi {
+class _EmptyInvRepo implements InventoryLocalRepository {
   @override
   Future<PagedResult<ProductoDto>> listProductos({
     int page = 1,
     int pageSize = 20,
     bool? bajoMinimo,
     String? search,
-  }) async =>
-      PagedResult(items: const [], page: 1, pageSize: pageSize, total: 0);
+  }) async => PagedResult(items: const [], page: 1, pageSize: pageSize, total: 0);
   @override
   Future<PagedResult<RepuestoDto>> listRepuestos({
     int page = 1,
     int pageSize = 20,
     bool? bajoMinimo,
     String? search,
-  }) async =>
-      PagedResult(items: const [], page: 1, pageSize: pageSize, total: 0);
+  }) async => PagedResult(items: const [], page: 1, pageSize: pageSize, total: 0);
   @override
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }
 
 NotaDto _nota(String uuid) => NotaDto(
-      uuid: uuid,
-      titulo: 'Nota $uuid',
-      descripcion: null,
-      fecha: null,
-      hora: null,
-      prioridad: 'alta',
-      ubicacionUuid: null,
-      completada: false,
-      pausadoHasta: null,
-      fechaCreacion: '2026-12-01T00:00:00Z',
-      fechaModificacion: '2026-12-01T00:00:00Z',
-    );
+  uuid: uuid,
+  titulo: 'Nota $uuid',
+  descripcion: null,
+  fecha: null,
+  hora: null,
+  prioridad: 'alta',
+  ubicacionUuid: null,
+  completada: false,
+  pausadoHasta: null,
+  fechaCreacion: '2026-12-01T00:00:00Z',
+  fechaModificacion: '2026-12-01T00:00:00Z',
+);
 
 AvisoController _buildController({List<NotaDto> notas = const []}) {
   return AvisoController(
     auth: _FakeAuthService(),
-    maintenanceApi: _EmptyMantApi(),
-    notaApi: _FakeNotaApi()..items = notas,
-    recordatorioApi: _EmptyRecordatorioApi(),
-    inventoryApi: _EmptyInvApi(),
+    maintenanceRepo: _EmptyMantRepo(),
+    notaRepo: _FakeNotaRepo()..items = notas,
+    recordatorioRepo: _EmptyRecordatorioRepo(),
+    inventoryRepo: _EmptyInvRepo(),
   );
 }
 
@@ -167,8 +162,7 @@ void main() {
     expect(find.textContaining('Avisos pendientes'), findsNothing);
   });
 
-  testWidgets('pausar 30m oculta banner y muestra "pausados hasta"',
-      (tester) async {
+  testWidgets('pausar 30m oculta banner y muestra "pausados hasta"', (tester) async {
     final ctrl = _buildController(notas: [_nota('a')]);
     await ctrl.load();
 
@@ -183,8 +177,7 @@ void main() {
     expect(find.text('Reactivar'), findsOneWidget);
   });
 
-  testWidgets('botón Reactivar quita la pausa y vuelve a mostrar el banner',
-      (tester) async {
+  testWidgets('botón Reactivar quita la pausa y vuelve a mostrar el banner', (tester) async {
     final ctrl = _buildController(notas: [_nota('a')]);
     await ctrl.load();
     await ctrl.pause30min();

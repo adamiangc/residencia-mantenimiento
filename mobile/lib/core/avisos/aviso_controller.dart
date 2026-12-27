@@ -3,18 +3,18 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../data/auth/auth_service.dart';
-import '../../data/inventory/inventory_api.dart';
-import '../../data/maintenance/maintenance_api.dart';
-import '../../data/notas/nota_api.dart';
-import '../../data/recordatorios/recordatorio_api.dart';
+import '../../data/inventory/inventory_local_repository.dart';
+import '../../data/maintenance/maintenance_local_repository.dart';
+import '../../data/notas/nota_local_repository.dart';
+import '../../data/recordatorios/recordatorio_local_repository.dart';
 import 'aviso_models.dart';
 
 class AvisoController extends ChangeNotifier {
   final AuthService _auth;
-  final MaintenanceApi _maintenanceApi;
-  final NotaApi _notaApi;
-  final RecordatorioApi _recordatorioApi;
-  final InventoryApi _inventoryApi;
+  final MaintenanceLocalRepository _maintenanceRepo;
+  final NotaLocalRepository _notaRepo;
+  final RecordatorioLocalRepository _recordatorioRepo;
+  final InventoryLocalRepository _inventoryRepo;
   final VoidCallback? onPauseChanged;
 
   /// Clave de pref compartida con `NotificationController` para que
@@ -31,16 +31,16 @@ class AvisoController extends ChangeNotifier {
 
   AvisoController({
     required AuthService auth,
-    required MaintenanceApi maintenanceApi,
-    required NotaApi notaApi,
-    required RecordatorioApi recordatorioApi,
-    required InventoryApi inventoryApi,
+    required MaintenanceLocalRepository maintenanceRepo,
+    required NotaLocalRepository notaRepo,
+    required RecordatorioLocalRepository recordatorioRepo,
+    required InventoryLocalRepository inventoryRepo,
     this.onPauseChanged,
   }) : _auth = auth,
-       _maintenanceApi = maintenanceApi,
-       _notaApi = notaApi,
-       _recordatorioApi = recordatorioApi,
-       _inventoryApi = inventoryApi;
+       _maintenanceRepo = maintenanceRepo,
+       _notaRepo = notaRepo,
+       _recordatorioRepo = recordatorioRepo,
+       _inventoryRepo = inventoryRepo;
 
   List<AvisoItem> get avisos => List.unmodifiable(_avisos);
   AvisoResumen get resumen => _resumen;
@@ -79,7 +79,7 @@ class AvisoController extends ChangeNotifier {
 
     // Recordatorios activos con fecha <= horizonte
     try {
-      final res = await _recordatorioApi.list(activo: true, pageSize: 200);
+      final res = await _recordatorioRepo.list(activo: true, pageSize: 200);
       for (final r in res.items) {
         final f = _parseDate(r.fecha);
         if (f == null || f.isAfter(horizonte)) continue;
@@ -99,7 +99,7 @@ class AvisoController extends ChangeNotifier {
 
     // Notas prioridad alta no completadas
     try {
-      final res = await _notaApi.list(
+      final res = await _notaRepo.list(
         completada: false,
         prioridad: 'alta',
         pageSize: 200,
@@ -121,7 +121,7 @@ class AvisoController extends ChangeNotifier {
 
     // Mantenimientos urgentes pendientes
     try {
-      final res = await _maintenanceApi.list(
+      final res = await _maintenanceRepo.list(
         estado: 'Pendiente',
         pageSize: 200,
       );
@@ -145,7 +145,7 @@ class AvisoController extends ChangeNotifier {
 
     // Stock crítico: productos y repuestos bajo mínimo
     try {
-      final prods = await _inventoryApi.listProductos(
+      final prods = await _inventoryRepo.listProductos(
         bajoMinimo: true,
         pageSize: 200,
       );
@@ -162,7 +162,7 @@ class AvisoController extends ChangeNotifier {
           ),
         );
       }
-      final reps = await _inventoryApi.listRepuestos(
+      final reps = await _inventoryRepo.listRepuestos(
         bajoMinimo: true,
         pageSize: 200,
       );

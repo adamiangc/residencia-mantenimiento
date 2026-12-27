@@ -13,9 +13,12 @@ import 'package:residencia_mobile/core/notifications/notification_service.dart';
 import 'package:residencia_mobile/data/auth/auth_api.dart';
 import 'package:residencia_mobile/data/auth/auth_repository.dart';
 import 'package:residencia_mobile/data/auth/auth_service.dart';
-import 'package:residencia_mobile/data/maintenance/maintenance_api.dart';
-import 'package:residencia_mobile/data/notas/nota_api.dart';
-import 'package:residencia_mobile/data/recordatorios/recordatorio_api.dart';
+import 'package:residencia_mobile/data/maintenance/maintenance_local_repository.dart';
+import 'package:residencia_mobile/data/maintenance/maintenance_models.dart';
+import 'package:residencia_mobile/data/notas/nota_local_repository.dart';
+import 'package:residencia_mobile/data/notas/nota_models.dart';
+import 'package:residencia_mobile/data/recordatorios/recordatorio_local_repository.dart';
+import 'package:residencia_mobile/data/recordatorios/recordatorio_models.dart';
 import 'package:residencia_mobile/data/sync/sync_client.dart';
 import 'package:residencia_mobile/data/sync/sync_controller.dart';
 import 'package:residencia_mobile/data/sync/sync_service.dart';
@@ -33,12 +36,8 @@ class _FakeAuthService extends AuthService {
 
   @override
   AuthUser? get user => const AuthUser(
-        uuid: 'u-1',
-        usuario: 'admin',
-        nombre: 'Administrador',
-        rol: 'Administrador',
-        activo: true,
-        debeCambiarPassword: false,
+        uuid: 'u-1', usuario: 'admin', nombre: 'Administrador',
+        rol: 'Administrador', activo: true, debeCambiarPassword: false,
       );
 
   @override
@@ -59,6 +58,35 @@ class _FakeAuthApi implements AuthApi {
     logoutCount++;
     if (shouldThrow) throw Exception('red caida');
   }
+}
+
+class _EmptyMaintenanceRepo implements MaintenanceLocalRepository {
+  @override
+  Future<PagedResult<MantenimientoDto>> list({
+    int page = 1, int pageSize = 20, String? estado,
+    String? fechaInicio, String? fechaFin, String? tecnico,
+  }) async => PagedResult(items: const [], page: 1, pageSize: pageSize, total: 0);
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
+
+class _EmptyNotaRepo implements NotaLocalRepository {
+  @override
+  Future<PagedResult<NotaDto>> list({
+    int page = 1, int pageSize = 20, bool? completada,
+    String? prioridad, String? ubicacionUuid, String? q,
+  }) async => PagedResult(items: const [], page: 1, pageSize: pageSize, total: 0);
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
+
+class _EmptyRecordatorioRepo implements RecordatorioLocalRepository {
+  @override
+  Future<PagedResult<RecordatorioDto>> list({
+    int page = 1, int pageSize = 20, bool? activo,
+  }) async => PagedResult(items: const [], page: 1, pageSize: pageSize, total: 0);
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }
 
 SyncController _fakeSyncController(AuthService auth) {
@@ -86,13 +114,12 @@ SyncController _fakeSyncController(AuthService auth) {
 }
 
 NotificationController _fakeNotifController(AuthService auth) {
-  final api = ApiClient(baseUrl: 'http://x');
   return NotificationController(
     auth: auth,
     service: NoOpNotificationService(),
-    maintenanceApi: MaintenanceApi(api),
-    notaApi: NotaApi(api),
-    recordatorioApi: RecordatorioApi(api),
+    maintenanceRepo: _EmptyMaintenanceRepo(),
+    notaRepo: _EmptyNotaRepo(),
+    recordatorioRepo: _EmptyRecordatorioRepo(),
   );
 }
 
@@ -132,11 +159,7 @@ void main() {
     expect(find.text('Cerrar sesión'), findsOneWidget);
 
     final scrollable = find.byType(Scrollable).first;
-    await tester.scrollUntilVisible(
-      find.text('Versión'),
-      200,
-      scrollable: scrollable,
-    );
+    await tester.scrollUntilVisible(find.text('Versión'), 200, scrollable: scrollable);
     expect(find.text('Versión'), findsOneWidget);
   });
 
@@ -160,11 +183,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final scrollable = find.byType(Scrollable).first;
-    await tester.scrollUntilVisible(
-      find.text('Notificaciones'),
-      200,
-      scrollable: scrollable,
-    );
+    await tester.scrollUntilVisible(find.text('Notificaciones'), 200, scrollable: scrollable);
     expect(find.text('Notificaciones'), findsOneWidget);
     expect(find.text('Permiso de notificaciones'), findsOneWidget);
     expect(find.text('Notas de turno'), findsOneWidget);
@@ -172,8 +191,7 @@ void main() {
     expect(find.text('Tareas'), findsOneWidget);
   });
 
-  testWidgets('confirmar logout llama API + cierra sesión local',
-      (tester) async {
+  testWidgets('confirmar logout llama API + cierra sesión local', (tester) async {
     final auth = _FakeAuthService();
     final api = _FakeAuthApi();
     await tester.pumpWidget(_wrap(
@@ -207,8 +225,7 @@ void main() {
     expect(auth.logoutCount, 0);
   });
 
-  testWidgets('si la API falla, cierra sesión local igualmente',
-      (tester) async {
+  testWidgets('si la API falla, cierra sesión local igualmente', (tester) async {
     final auth = _FakeAuthService();
     final api = _FakeAuthApi()..shouldThrow = true;
     await tester.pumpWidget(_wrap(

@@ -6,11 +6,11 @@ import 'package:residencia_mobile/core/notifications/notification_controller.dar
 import 'package:residencia_mobile/core/notifications/notification_service.dart';
 import 'package:residencia_mobile/data/auth/auth_repository.dart';
 import 'package:residencia_mobile/data/auth/auth_service.dart';
-import 'package:residencia_mobile/data/maintenance/maintenance_api.dart';
+import 'package:residencia_mobile/data/maintenance/maintenance_local_repository.dart';
 import 'package:residencia_mobile/data/maintenance/maintenance_models.dart';
-import 'package:residencia_mobile/data/notas/nota_api.dart';
+import 'package:residencia_mobile/data/notas/nota_local_repository.dart';
 import 'package:residencia_mobile/data/notas/nota_models.dart';
-import 'package:residencia_mobile/data/recordatorios/recordatorio_api.dart';
+import 'package:residencia_mobile/data/recordatorios/recordatorio_local_repository.dart';
 import 'package:residencia_mobile/data/recordatorios/recordatorio_models.dart';
 
 class _FakeNotificationService implements NotificationService {
@@ -52,14 +52,7 @@ class _Scheduled {
   final DateTime when;
   final NotificationChannelType channel;
   final String? payload;
-  const _Scheduled(
-    this.id,
-    this.title,
-    this.body,
-    this.when,
-    this.channel,
-    this.payload,
-  );
+  const _Scheduled(this.id, this.title, this.body, this.when, this.channel, this.payload);
 }
 
 class _FakeAuthRepository extends AuthRepository {
@@ -69,8 +62,8 @@ class _FakeAuthRepository extends AuthRepository {
 
 class _FakeAuthService extends AuthService {
   _FakeAuthService({String? token})
-    : _token = token,
-      super(repository: _FakeAuthRepository());
+      : _token = token,
+        super(repository: _FakeAuthRepository());
   String? _token;
 
   @override
@@ -85,7 +78,7 @@ class _FakeAuthService extends AuthService {
   }
 }
 
-class _FakeMaintenanceApi implements MaintenanceApi {
+class _FakeMaintenanceRepo implements MaintenanceLocalRepository {
   List<MantenimientoDto> items = const [];
   @override
   Future<PagedResult<MantenimientoDto>> list({
@@ -105,7 +98,7 @@ class _FakeMaintenanceApi implements MaintenanceApi {
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }
 
-class _FakeNotaApi implements NotaApi {
+class _FakeNotaRepo implements NotaLocalRepository {
   List<NotaDto> items = const [];
   @override
   Future<PagedResult<NotaDto>> list({
@@ -114,6 +107,7 @@ class _FakeNotaApi implements NotaApi {
     bool? completada,
     String? prioridad,
     String? ubicacionUuid,
+    String? q,
   }) async => PagedResult(
     items: items,
     page: 1,
@@ -124,7 +118,7 @@ class _FakeNotaApi implements NotaApi {
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }
 
-class _FakeRecordatorioApi implements RecordatorioApi {
+class _FakeRecordatorioRepo implements RecordatorioLocalRepository {
   List<RecordatorioDto> items = const [];
   @override
   Future<PagedResult<RecordatorioDto>> list({
@@ -169,28 +163,25 @@ RecordatorioDto _rec(String uuid, {String? fecha, String? pausadoHasta}) =>
       fechaModificacion: '2026-12-01T00:00:00Z',
     );
 
-MantenimientoDto _mant(
-  String uuid, {
-  String? fechaProgramada,
-  bool urgente = true,
-}) => MantenimientoDto(
-  uuid: uuid,
-  ubicacionUuid: 'ub-1',
-  descripcion: 'Mant $uuid',
-  fecha: null,
-  fechaProgramada: fechaProgramada,
-  tecnico: null,
-  urgente: urgente,
-  estado: 'Pendiente',
-  tipo: 'Preventivo',
-  categoria: null,
-  recordatorioUuid: null,
-  finalizadoDesde: null,
-  motivoRechazo: null,
-  pausadoHasta: null,
-  fechaCreacion: '2026-12-01T00:00:00Z',
-  fechaModificacion: '2026-12-01T00:00:00Z',
-);
+MantenimientoDto _mant(String uuid, {String? fechaProgramada, bool urgente = true}) =>
+    MantenimientoDto(
+      uuid: uuid,
+      ubicacionUuid: 'ub-1',
+      descripcion: 'Mant $uuid',
+      fecha: null,
+      fechaProgramada: fechaProgramada,
+      tecnico: null,
+      urgente: urgente,
+      estado: 'Pendiente',
+      tipo: 'Preventivo',
+      categoria: null,
+      recordatorioUuid: null,
+      finalizadoDesde: null,
+      motivoRechazo: null,
+      pausadoHasta: null,
+      fechaCreacion: '2026-12-01T00:00:00Z',
+      fechaModificacion: '2026-12-01T00:00:00Z',
+    );
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -202,83 +193,65 @@ void main() {
   NotificationController buildController({
     required _FakeNotificationService service,
     _FakeAuthService? auth,
-    _FakeMaintenanceApi? mant,
-    _FakeNotaApi? notas,
-    _FakeRecordatorioApi? recs,
+    _FakeMaintenanceRepo? mant,
+    _FakeNotaRepo? notas,
+    _FakeRecordatorioRepo? recs,
   }) {
     final a = auth ?? _FakeAuthService(token: 'tk');
     return NotificationController(
       auth: a,
       service: service,
-      maintenanceApi: mant ?? _FakeMaintenanceApi(),
-      notaApi: notas ?? _FakeNotaApi(),
-      recordatorioApi: recs ?? _FakeRecordatorioApi(),
+      maintenanceRepo: mant ?? _FakeMaintenanceRepo(),
+      notaRepo: notas ?? _FakeNotaRepo(),
+      recordatorioRepo: recs ?? _FakeRecordatorioRepo(),
     );
   }
 
   final future = DateTime.now().add(const Duration(days: 5));
   final fechaFutura = future.toIso8601String().substring(0, 10);
 
-  test(
-    'recordatorio activo con fecha futura se programa 1 día antes 09:00',
-    () async {
-      final svc = _FakeNotificationService();
-      final recs = _FakeRecordatorioApi()
-        ..items = [_rec('r-1', fecha: fechaFutura)];
-      final ctrl = buildController(service: svc, recs: recs);
+  test('recordatorio activo con fecha futura se programa 1 día antes 09:00', () async {
+    final svc = _FakeNotificationService();
+    final recs = _FakeRecordatorioRepo()..items = [_rec('r-1', fecha: fechaFutura)];
+    final ctrl = buildController(service: svc, recs: recs);
 
-      await ctrl.reprogram();
+    await ctrl.reprogram();
 
-      expect(svc.scheduled, hasLength(1));
-      final s = svc.scheduled.first;
-      expect(s.channel, NotificationChannelType.recordatorios);
-      expect(s.body, 'Rec r-1');
-      final expectedWhen = DateTime(
-        future.year,
-        future.month,
-        future.day,
-        9,
-        0,
-      ).subtract(const Duration(days: 1));
-      expect(s.when, expectedWhen);
-    },
-  );
+    expect(svc.scheduled, hasLength(1));
+    final s = svc.scheduled.first;
+    expect(s.channel, NotificationChannelType.recordatorios);
+    expect(s.body, 'Rec r-1');
+    final expectedWhen = DateTime(future.year, future.month, future.day, 9, 0)
+        .subtract(const Duration(days: 1));
+    expect(s.when, expectedWhen);
+  });
 
   test('nota prioridad alta con hora → se programa a esa hora', () async {
     final svc = _FakeNotificationService();
-    final notas = _FakeNotaApi()
-      ..items = [_nota('n-1', fecha: fechaFutura, hora: '14:30')];
+    final notas = _FakeNotaRepo()..items = [_nota('n-1', fecha: fechaFutura, hora: '14:30')];
     final ctrl = buildController(service: svc, notas: notas);
 
     await ctrl.reprogram();
 
     final s = svc.scheduled.first;
     expect(s.channel, NotificationChannelType.notas);
-    final expectedWhen = DateTime(
-      future.year,
-      future.month,
-      future.day,
-      14,
-      30,
-    );
-    expect(s.when, expectedWhen);
+    expect(s.when, DateTime(future.year, future.month, future.day, 14, 30));
   });
 
   test('nota prioridad alta sin hora → 09:00 del día', () async {
     final svc = _FakeNotificationService();
-    final notas = _FakeNotaApi()..items = [_nota('n-1', fecha: fechaFutura)];
+    final notas = _FakeNotaRepo()..items = [_nota('n-1', fecha: fechaFutura)];
     final ctrl = buildController(service: svc, notas: notas);
 
     await ctrl.reprogram();
 
     final s = svc.scheduled.first;
-    final expectedWhen = DateTime(future.year, future.month, future.day, 9, 0);
-    expect(s.when, expectedWhen);
+    expect(s.when, DateTime(future.year, future.month, future.day, 9, 0));
   });
 
   test('mantenimiento urgente pendiente → 1 día antes 09:00', () async {
     final svc = _FakeNotificationService();
-    final mant = _FakeMaintenanceApi()
+    final mant = _FakeMaintenanceRepo()
       ..items = [_mant('m-1', fechaProgramada: fechaFutura, urgente: true)];
     final ctrl = buildController(service: svc, mant: mant);
 
@@ -291,7 +264,7 @@ void main() {
 
   test('mantenimiento NO urgente → no se programa', () async {
     final svc = _FakeNotificationService();
-    final mant = _FakeMaintenanceApi()
+    final mant = _FakeMaintenanceRepo()
       ..items = [_mant('m-1', fechaProgramada: fechaFutura, urgente: false)];
     final ctrl = buildController(service: svc, mant: mant);
 
@@ -300,38 +273,23 @@ void main() {
     expect(svc.scheduled, isEmpty);
   });
 
-  test(
-    'canal desactivado → no se programan notificaciones de ese canal',
-    () async {
-      SharedPreferences.setMockInitialValues({'notif_channel_notas': false});
-      final svc = _FakeNotificationService();
-      final notas = _FakeNotaApi()
-        ..items = [_nota('n-1', fecha: fechaFutura, hora: '10:00')];
-      final recs = _FakeRecordatorioApi()
-        ..items = [_rec('r-1', fecha: fechaFutura)];
-      final ctrl = buildController(service: svc, notas: notas, recs: recs);
+  test('canal desactivado → no se programan notificaciones de ese canal', () async {
+    SharedPreferences.setMockInitialValues({'notif_channel_notas': false});
+    final svc = _FakeNotificationService();
+    final notas = _FakeNotaRepo()..items = [_nota('n-1', fecha: fechaFutura, hora: '10:00')];
+    final recs = _FakeRecordatorioRepo()..items = [_rec('r-1', fecha: fechaFutura)];
+    final ctrl = buildController(service: svc, notas: notas, recs: recs);
 
-      await ctrl.reprogram();
+    await ctrl.reprogram();
 
-      expect(
-        svc.scheduled.where((s) => s.channel == NotificationChannelType.notas),
-        isEmpty,
-      );
-      expect(
-        svc.scheduled.where(
-          (s) => s.channel == NotificationChannelType.recordatorios,
-        ),
-        hasLength(1),
-      );
-    },
-  );
+    expect(svc.scheduled.where((s) => s.channel == NotificationChannelType.notas), isEmpty);
+    expect(svc.scheduled.where((s) => s.channel == NotificationChannelType.recordatorios), hasLength(1));
+  });
 
   test('pausa posterior a when → reprograma when a pausa+1min', () async {
     final svc = _FakeNotificationService();
-    // when para el recordatorio es future-1d 09:00.
-    // Pausa hasta future+1d → pausa > when → must reprogramar.
     final paused = future.add(const Duration(days: 1)).toIso8601String();
-    final recs = _FakeRecordatorioApi()
+    final recs = _FakeRecordatorioRepo()
       ..items = [_rec('r-1', fecha: fechaFutura, pausadoHasta: paused)];
     final ctrl = buildController(service: svc, recs: recs);
 
@@ -344,29 +302,22 @@ void main() {
 
   test('pausa anterior a when → se ignora, when normal', () async {
     final svc = _FakeNotificationService();
-    // Pausa expira 2 días antes de future → pausa < when (future-1d 09:00).
     final paused = future.subtract(const Duration(days: 2)).toIso8601String();
-    final recs = _FakeRecordatorioApi()
+    final recs = _FakeRecordatorioRepo()
       ..items = [_rec('r-1', fecha: fechaFutura, pausadoHasta: paused)];
     final ctrl = buildController(service: svc, recs: recs);
 
     await ctrl.reprogram();
 
     final s = svc.scheduled.first;
-    final expectedWhen = DateTime(
-      future.year,
-      future.month,
-      future.day,
-      9,
-      0,
-    ).subtract(const Duration(days: 1));
+    final expectedWhen = DateTime(future.year, future.month, future.day, 9, 0)
+        .subtract(const Duration(days: 1));
     expect(s.when, expectedWhen);
   });
 
   test('sin auth → reprogram no hace nada', () async {
     final svc = _FakeNotificationService();
-    final recs = _FakeRecordatorioApi()
-      ..items = [_rec('r-1', fecha: fechaFutura)];
+    final recs = _FakeRecordatorioRepo()..items = [_rec('r-1', fecha: fechaFutura)];
     final auth = _FakeAuthService(); // sin token
     final ctrl = buildController(service: svc, auth: auth, recs: recs);
 
@@ -377,8 +328,7 @@ void main() {
 
   test('cancelAll limpia las notificaciones programadas', () async {
     final svc = _FakeNotificationService();
-    final recs = _FakeRecordatorioApi()
-      ..items = [_rec('r-1', fecha: fechaFutura)];
+    final recs = _FakeRecordatorioRepo()..items = [_rec('r-1', fecha: fechaFutura)];
     final ctrl = buildController(service: svc, recs: recs);
 
     await ctrl.reprogram();
@@ -388,44 +338,7 @@ void main() {
     expect(svc.scheduled, isEmpty);
     expect(svc.cancelAllCalls, greaterThanOrEqualTo(2));
   });
-  test('pausa global activa → reprogram no programa nada', () async {
-    // Simula que AvisoController ha guardado una pausa futura
-    final pausedUntil = DateTime.now().add(const Duration(hours: 2));
-    SharedPreferences.setMockInitialValues({
-      'notif_global_paused_until': pausedUntil.toIso8601String(),
-    });
 
-    final svc = _FakeNotificationService();
-    final recs = _FakeRecordatorioApi()
-      ..items = [_rec('r-1', fecha: fechaFutura)];
-    final notas = _FakeNotaApi()
-      ..items = [_nota('n-1', fecha: fechaFutura, hora: '10:00')];
-    final ctrl = buildController(service: svc, recs: recs, notas: notas);
-
-    await ctrl.reprogram();
-
-    // cancelAll se llama para limpiar, pero no se programa nada nuevo
-    expect(svc.scheduled, isEmpty);
-    expect(ctrl.activeCount, 0);
-  });
-
-  test('pausa global expirada → reprogram programa normal', () async {
-    // Pausa en el pasado → debe ignorarse
-    final pastPaused = DateTime.now().subtract(const Duration(hours: 1));
-    SharedPreferences.setMockInitialValues({
-      'notif_global_paused_until': pastPaused.toIso8601String(),
-    });
-
-    final svc = _FakeNotificationService();
-    final recs = _FakeRecordatorioApi()
-      ..items = [_rec('r-1', fecha: fechaFutura)];
-    final ctrl = buildController(service: svc, recs: recs);
-
-    await ctrl.reprogram();
-
-    expect(svc.scheduled, hasLength(1));
-    expect(ctrl.activeCount, 1);
-  });
   test('pausa global activa → reprogram no programa nada', () async {
     final pausedUntil = DateTime.now().add(const Duration(hours: 2));
     SharedPreferences.setMockInitialValues({
@@ -433,10 +346,8 @@ void main() {
     });
 
     final svc = _FakeNotificationService();
-    final recs = _FakeRecordatorioApi()
-      ..items = [_rec('r-1', fecha: fechaFutura)];
-    final notas = _FakeNotaApi()
-      ..items = [_nota('n-1', fecha: fechaFutura, hora: '10:00')];
+    final recs = _FakeRecordatorioRepo()..items = [_rec('r-1', fecha: fechaFutura)];
+    final notas = _FakeNotaRepo()..items = [_nota('n-1', fecha: fechaFutura, hora: '10:00')];
     final ctrl = buildController(service: svc, recs: recs, notas: notas);
 
     await ctrl.reprogram();
@@ -452,8 +363,7 @@ void main() {
     });
 
     final svc = _FakeNotificationService();
-    final recs = _FakeRecordatorioApi()
-      ..items = [_rec('r-1', fecha: fechaFutura)];
+    final recs = _FakeRecordatorioRepo()..items = [_rec('r-1', fecha: fechaFutura)];
     final ctrl = buildController(service: svc, recs: recs);
 
     await ctrl.reprogram();

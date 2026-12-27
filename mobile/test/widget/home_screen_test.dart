@@ -1,7 +1,5 @@
 // ignore_for_file: prefer_initializing_formals
-
 import 'package:flutter_test/flutter_test.dart';
-
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -16,13 +14,13 @@ import 'package:residencia_mobile/data/auth/auth_repository.dart';
 import 'package:residencia_mobile/data/auth/auth_service.dart';
 import 'package:residencia_mobile/data/dashboard/dashboard_api.dart';
 import 'package:residencia_mobile/data/dashboard/dashboard_models.dart';
-import 'package:residencia_mobile/data/inventory/inventory_api.dart';
+import 'package:residencia_mobile/data/inventory/inventory_local_repository.dart';
 import 'package:residencia_mobile/data/inventory/inventory_models.dart';
-import 'package:residencia_mobile/data/maintenance/maintenance_api.dart';
+import 'package:residencia_mobile/data/maintenance/maintenance_local_repository.dart';
 import 'package:residencia_mobile/data/maintenance/maintenance_models.dart';
-import 'package:residencia_mobile/data/notas/nota_api.dart';
+import 'package:residencia_mobile/data/notas/nota_local_repository.dart';
 import 'package:residencia_mobile/data/notas/nota_models.dart';
-import 'package:residencia_mobile/data/recordatorios/recordatorio_api.dart';
+import 'package:residencia_mobile/data/recordatorios/recordatorio_local_repository.dart';
 import 'package:residencia_mobile/data/recordatorios/recordatorio_models.dart';
 import 'package:residencia_mobile/data/sync/sync_client.dart';
 import 'package:residencia_mobile/data/sync/sync_controller.dart';
@@ -39,12 +37,8 @@ class _FakeAuthService extends AuthService {
   _FakeAuthService() : super(repository: _FakeAuthRepository());
   @override
   AuthUser? get user => const AuthUser(
-    uuid: 'u',
-    usuario: 'admin',
-    nombre: 'Admin',
-    rol: 'Administrador',
-    activo: true,
-    debeCambiarPassword: false,
+    uuid: 'u', usuario: 'admin', nombre: 'Admin', rol: 'Administrador',
+    activo: true, debeCambiarPassword: false,
   );
   @override
   String? get token => 'tk';
@@ -64,64 +58,44 @@ class _FakeDashboardApi implements DashboardApi {
   }
 }
 
-class _EmptyRecordatorioApi implements RecordatorioApi {
+class _EmptyRecordatorioRepo implements RecordatorioLocalRepository {
   @override
   Future<PagedResult<RecordatorioDto>> list({
-    int page = 1,
-    int pageSize = 20,
-    bool? activo,
-  }) async =>
-      PagedResult(items: const [], page: 1, pageSize: pageSize, total: 0);
+    int page = 1, int pageSize = 20, bool? activo,
+  }) async => PagedResult(items: const [], page: 1, pageSize: pageSize, total: 0);
   @override
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }
 
-class _EmptyNotaApi implements NotaApi {
+class _EmptyNotaRepo implements NotaLocalRepository {
   @override
   Future<PagedResult<NotaDto>> list({
-    int page = 1,
-    int pageSize = 20,
-    bool? completada,
-    String? prioridad,
-    String? ubicacionUuid,
-  }) async =>
-      PagedResult(items: const [], page: 1, pageSize: pageSize, total: 0);
+    int page = 1, int pageSize = 20, bool? completada,
+    String? prioridad, String? ubicacionUuid, String? q,
+  }) async => PagedResult(items: const [], page: 1, pageSize: pageSize, total: 0);
   @override
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }
 
-class _EmptyMantApi implements MaintenanceApi {
+class _EmptyMantRepo implements MaintenanceLocalRepository {
   @override
   Future<PagedResult<MantenimientoDto>> list({
-    int page = 1,
-    int pageSize = 20,
-    String? estado,
-    String? fechaInicio,
-    String? fechaFin,
-    String? tecnico,
-  }) async =>
-      PagedResult(items: const [], page: 1, pageSize: pageSize, total: 0);
+    int page = 1, int pageSize = 20, String? estado,
+    String? fechaInicio, String? fechaFin, String? tecnico,
+  }) async => PagedResult(items: const [], page: 1, pageSize: pageSize, total: 0);
   @override
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }
 
-class _EmptyInvApi implements InventoryApi {
+class _EmptyInvRepo implements InventoryLocalRepository {
   @override
   Future<PagedResult<ProductoDto>> listProductos({
-    int page = 1,
-    int pageSize = 20,
-    bool? bajoMinimo,
-    String? search,
-  }) async =>
-      PagedResult(items: const [], page: 1, pageSize: pageSize, total: 0);
+    int page = 1, int pageSize = 20, bool? bajoMinimo, String? search,
+  }) async => PagedResult(items: const [], page: 1, pageSize: pageSize, total: 0);
   @override
   Future<PagedResult<RepuestoDto>> listRepuestos({
-    int page = 1,
-    int pageSize = 20,
-    bool? bajoMinimo,
-    String? search,
-  }) async =>
-      PagedResult(items: const [], page: 1, pageSize: pageSize, total: 0);
+    int page = 1, int pageSize = 20, bool? bajoMinimo, String? search,
+  }) async => PagedResult(items: const [], page: 1, pageSize: pageSize, total: 0);
   @override
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }
@@ -155,58 +129,37 @@ SyncController _fakeSyncController(AuthService auth) {
 AvisoController _fakeAvisoController(AuthService auth) {
   return AvisoController(
     auth: auth,
-    maintenanceApi: _EmptyMantApi(),
-    notaApi: _EmptyNotaApi(),
-    recordatorioApi: _EmptyRecordatorioApi(),
-    inventoryApi: _EmptyInvApi(),
+    maintenanceRepo: _EmptyMantRepo(),
+    notaRepo: _EmptyNotaRepo(),
+    recordatorioRepo: _EmptyRecordatorioRepo(),
+    inventoryRepo: _EmptyInvRepo(),
   );
 }
 
 DashboardData _sampleData() => const DashboardData(
   generadoUtc: '2026-12-13T19:19:29Z',
   mantenimientos: DashboardMantenimientos(
-    total: 2,
-    pendientes: 1,
-    enCurso: 0,
-    finalizados: 1,
-    urgentes: 1,
-    vencidos: 0,
-    proximos7Dias: 1,
+    total: 2, pendientes: 1, enCurso: 0, finalizados: 1,
+    urgentes: 1, vencidos: 0, proximos7Dias: 1,
     proximos: [
       MantenimientoResumen(
-        uuid: 'm-1',
-        descripcion: 'Cambiar filtro',
-        ubicacionNombre: 'Sala A',
-        fechaProgramada: '2026-12-15',
-        estado: 'Pendiente',
-        urgente: true,
-        tipo: 'Preventivo',
+        uuid: 'm-1', descripcion: 'Cambiar filtro', ubicacionNombre: 'Sala A',
+        fechaProgramada: '2026-12-15', estado: 'Pendiente',
+        urgente: true, tipo: 'Preventivo',
       ),
     ],
   ),
   inventario: DashboardInventario(
-    productosBajoMinimo: 0,
-    repuestosBajoMinimo: 1,
+    productosBajoMinimo: 0, repuestosBajoMinimo: 1,
     alertas: [
       InventarioAlerta(
-        tipo: 'Repuesto',
-        codigo: 'R-001',
-        descripcion: 'Filtro TEST',
-        stock: 5,
-        minimo: 10,
+        tipo: 'Repuesto', codigo: 'R-001', descripcion: 'Filtro TEST',
+        stock: 5, minimo: 10,
       ),
     ],
   ),
-  recordatorios: DashboardRecordatorios(
-    activos: 1,
-    proximos7Dias: 0,
-    proximos: [],
-  ),
-  ppcl: DashboardPpcl(
-    mes: '2026-12',
-    totalRegistros: 3,
-    porTabla: {'PpclCloroPh': 2},
-  ),
+  recordatorios: DashboardRecordatorios(activos: 1, proximos7Dias: 0, proximos: []),
+  ppcl: DashboardPpcl(mes: '2026-12', totalRegistros: 3, porTabla: {'PpclCloroPh': 2}),
 );
 
 Widget _wrap(DashboardApi api, AuthService auth, AvisoController avisos) {
@@ -214,9 +167,7 @@ Widget _wrap(DashboardApi api, AuthService auth, AvisoController avisos) {
     providers: [
       ChangeNotifierProvider<AuthService>.value(value: auth),
       Provider<DashboardApi>.value(value: api),
-      ChangeNotifierProvider<SyncController>.value(
-        value: _fakeSyncController(auth),
-      ),
+      ChangeNotifierProvider<SyncController>.value(value: _fakeSyncController(auth)),
       ChangeNotifierProvider<AvisoController>.value(value: avisos),
     ],
     child: const MaterialApp(home: HomeScreen()),
@@ -241,12 +192,7 @@ void main() {
     expect(find.text('Cambiar filtro'), findsOneWidget);
 
     final scrollable = find.byType(Scrollable).first;
-
-    await tester.scrollUntilVisible(
-      find.text('PPCL · 2026-12'),
-      300,
-      scrollable: scrollable,
-    );
+    await tester.scrollUntilVisible(find.text('PPCL · 2026-12'), 300, scrollable: scrollable);
     expect(find.text('PPCL · 2026-12'), findsOneWidget);
   });
 

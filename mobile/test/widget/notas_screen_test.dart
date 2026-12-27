@@ -3,11 +3,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'package:residencia_mobile/data/maintenance/maintenance_models.dart';
-import 'package:residencia_mobile/data/notas/nota_api.dart';
+import 'package:residencia_mobile/data/notas/nota_local_repository.dart';
 import 'package:residencia_mobile/data/notas/nota_models.dart';
 import 'package:residencia_mobile/features/notas/notas_screen.dart';
 
-class _FakeNotaApi implements NotaApi {
+class _FakeNotaRepo implements NotaLocalRepository {
   Future<PagedResult<NotaDto>> Function(
       int page, bool? completada, String? prioridad)? handler;
   Future<NotaDto> Function(String uuid, bool completada)? onCompletar;
@@ -23,6 +23,7 @@ class _FakeNotaApi implements NotaApi {
     bool? completada,
     String? prioridad,
     String? ubicacionUuid,
+    String? q,
   }) {
     completadaCalls.add(completada);
     prioridadCalls.add(prioridad);
@@ -36,10 +37,10 @@ class _FakeNotaApi implements NotaApi {
   Future<NotaDto> create({
     required String titulo,
     String? descripcion,
+    String prioridad = 'media',
+    String? ubicacionUuid,
     String? fecha,
     String? hora,
-    required String prioridad,
-    String? ubicacionUuid,
   }) =>
       throw UnimplementedError();
 
@@ -48,12 +49,12 @@ class _FakeNotaApi implements NotaApi {
     String uuid, {
     required String titulo,
     String? descripcion,
-    String? fecha,
-    String? hora,
     required String prioridad,
     String? ubicacionUuid,
-    required bool completada,
+    String? fecha,
+    String? hora,
     String? pausadoHasta,
+    bool? completada,
   }) =>
       throw UnimplementedError();
 
@@ -63,6 +64,13 @@ class _FakeNotaApi implements NotaApi {
     if (onCompletar != null) return onCompletar!(uuid, completada);
     return _dto(uuid, completada: completada);
   }
+
+  @override
+  Future<NotaDto> pausarNotificaciones(String uuid, String? hasta) =>
+      throw UnimplementedError();
+
+  @override
+  Future<void> delete(String uuid) => throw UnimplementedError();
 }
 
 NotaDto _dto(String uuid,
@@ -81,24 +89,24 @@ NotaDto _dto(String uuid,
       fechaModificacion: '2026-12-01T00:00:00Z',
     );
 
-Widget _wrap(NotaApi api) {
-  return Provider<NotaApi>.value(
-    value: api,
+Widget _wrap(NotaLocalRepository repo) {
+  return Provider<NotaLocalRepository>.value(
+    value: repo,
     child: const MaterialApp(home: NotasScreen()),
   );
 }
 
 void main() {
   testWidgets('muestra items al cargar', (tester) async {
-    final api = _FakeNotaApi();
-    api.handler = (_, _, _) async => PagedResult(
+    final repo = _FakeNotaRepo();
+    repo.handler = (_, _, _) async => PagedResult(
           items: [_dto('a'), _dto('b', completada: true)],
           page: 1,
           pageSize: 20,
           total: 2,
         );
 
-    await tester.pumpWidget(_wrap(api));
+    await tester.pumpWidget(_wrap(repo));
     await tester.pumpAndSettle();
 
     expect(find.text('Nota a'), findsOneWidget);
@@ -107,83 +115,83 @@ void main() {
   });
 
   testWidgets('arranca sin filtros', (tester) async {
-    final api = _FakeNotaApi();
-    api.handler = (_, _, _) async =>
+    final repo = _FakeNotaRepo();
+    repo.handler = (_, _, _) async =>
         const PagedResult(items: [], page: 1, pageSize: 20, total: 0);
 
-    await tester.pumpWidget(_wrap(api));
+    await tester.pumpWidget(_wrap(repo));
     await tester.pumpAndSettle();
 
-    expect(api.completadaCalls, [null]);
-    expect(api.prioridadCalls, [null]);
+    expect(repo.completadaCalls, [null]);
+    expect(repo.prioridadCalls, [null]);
   });
 
   testWidgets('filtro Pendientes dispara nueva petición con completada=false',
       (tester) async {
-    final api = _FakeNotaApi();
-    api.handler = (_, _, _) async =>
+    final repo = _FakeNotaRepo();
+    repo.handler = (_, _, _) async =>
         const PagedResult(items: [], page: 1, pageSize: 20, total: 0);
 
-    await tester.pumpWidget(_wrap(api));
+    await tester.pumpWidget(_wrap(repo));
     await tester.pumpAndSettle();
 
     await tester.tap(find.widgetWithText(FilterChip, 'Pendientes'));
     await tester.pumpAndSettle();
 
-    expect(api.completadaCalls, [null, false]);
+    expect(repo.completadaCalls, [null, false]);
   });
 
   testWidgets('filtro prioridad Alta dispara nueva petición', (tester) async {
-    final api = _FakeNotaApi();
-    api.handler = (_, _, _) async =>
+    final repo = _FakeNotaRepo();
+    repo.handler = (_, _, _) async =>
         const PagedResult(items: [], page: 1, pageSize: 20, total: 0);
 
-    await tester.pumpWidget(_wrap(api));
+    await tester.pumpWidget(_wrap(repo));
     await tester.pumpAndSettle();
 
     await tester.tap(find.widgetWithText(FilterChip, 'Alta'));
     await tester.pumpAndSettle();
 
-    expect(api.prioridadCalls, [null, 'alta']);
+    expect(repo.prioridadCalls, [null, 'alta']);
   });
 
   testWidgets('muestra badge de prioridad en la nota', (tester) async {
-    final api = _FakeNotaApi();
-    api.handler = (_, _, _) async => PagedResult(
+    final repo = _FakeNotaRepo();
+    repo.handler = (_, _, _) async => PagedResult(
           items: [_dto('a', prioridad: 'alta')],
           page: 1,
           pageSize: 20,
           total: 1,
         );
 
-    await tester.pumpWidget(_wrap(api));
+    await tester.pumpWidget(_wrap(repo));
     await tester.pumpAndSettle();
 
     expect(find.text('ALTA'), findsOneWidget);
   });
 
   testWidgets('muestra FAB para nueva nota', (tester) async {
-    final api = _FakeNotaApi();
-    api.handler = (_, _, _) async =>
+    final repo = _FakeNotaRepo();
+    repo.handler = (_, _, _) async =>
         const PagedResult(items: [], page: 1, pageSize: 20, total: 0);
 
-    await tester.pumpWidget(_wrap(api));
+    await tester.pumpWidget(_wrap(repo));
     await tester.pumpAndSettle();
 
     expect(find.byType(FloatingActionButton), findsOneWidget);
   });
 
-  testWidgets('checkbox de completar llama a la API y actualiza la card',
+  testWidgets('checkbox de completar llama al repo y actualiza la card',
       (tester) async {
-    final api = _FakeNotaApi();
-    api.handler = (_, _, _) async => PagedResult(
+    final repo = _FakeNotaRepo();
+    repo.handler = (_, _, _) async => PagedResult(
           items: [_dto('a', completada: false)],
           page: 1,
           pageSize: 20,
           total: 1,
         );
 
-    await tester.pumpWidget(_wrap(api));
+    await tester.pumpWidget(_wrap(repo));
     await tester.pumpAndSettle();
 
     expect(find.byIcon(Icons.radio_button_unchecked), findsOneWidget);
@@ -191,26 +199,26 @@ void main() {
     await tester.tap(find.byIcon(Icons.radio_button_unchecked));
     await tester.pumpAndSettle();
 
-    expect(api.completarCalls, 1);
+    expect(repo.completarCalls, 1);
     expect(find.byIcon(Icons.check_circle), findsOneWidget);
   });
 
   testWidgets('estado vacío si no hay datos', (tester) async {
-    final api = _FakeNotaApi();
-    api.handler = (_, _, _) async =>
+    final repo = _FakeNotaRepo();
+    repo.handler = (_, _, _) async =>
         const PagedResult(items: [], page: 1, pageSize: 20, total: 0);
 
-    await tester.pumpWidget(_wrap(api));
+    await tester.pumpWidget(_wrap(repo));
     await tester.pumpAndSettle();
 
     expect(find.text('Sin notas'), findsOneWidget);
   });
 
-  testWidgets('estado de error si la API falla', (tester) async {
-    final api = _FakeNotaApi();
-    api.handler = (_, _, _) async => throw Exception('boom');
+  testWidgets('estado de error si el repo falla', (tester) async {
+    final repo = _FakeNotaRepo();
+    repo.handler = (_, _, _) async => throw Exception('boom');
 
-    await tester.pumpWidget(_wrap(api));
+    await tester.pumpWidget(_wrap(repo));
     await tester.pumpAndSettle();
 
     expect(find.text('No se pudo cargar'), findsOneWidget);
