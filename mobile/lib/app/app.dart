@@ -2,6 +2,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../data/backup/backup_service.dart';
+
 import '../core/avisos/aviso_controller.dart';
 import '../core/http/api_client.dart';
 import '../core/notifications/notification_controller.dart';
@@ -43,10 +45,12 @@ class _ResidenciaAppState extends State<ResidenciaApp> {
   late final ApiClient _api = ApiClient(auth: widget.authService);
 
   late final LocalSyncHolder _localSync = LocalSyncHolder.production();
+  late final BackupService _backupService = BackupService(_localSync.db);
   late final MaintenanceLocalRepository _maintenanceLocalRepo =
       MaintenanceLocalRepository(_localSync.store);
-  late final NotaLocalRepository _notaLocalRepo =
-      NotaLocalRepository(_localSync.store);
+  late final NotaLocalRepository _notaLocalRepo = NotaLocalRepository(
+    _localSync.store,
+  );
   late final UbicacionLocalRepository _ubicacionLocalRepo =
       UbicacionLocalRepository(_localSync.store);
   late final RecordatorioLocalRepository _recordatorioLocalRepo =
@@ -109,21 +113,25 @@ class _ResidenciaAppState extends State<ResidenciaApp> {
         Provider<ApiClient>.value(value: _api),
         Provider<NotificationService>.value(value: widget.notificationService),
         Provider<AuthApi>(create: (_) => AuthApi(_api)),
+        Provider<BackupService>.value(value: _backupService),
         Provider<DashboardApi>(create: (_) => DashboardApi(_api)),
-        Provider<MaintenanceLocalRepository>.value(value: _maintenanceLocalRepo),
+        Provider<MaintenanceLocalRepository>.value(
+          value: _maintenanceLocalRepo,
+        ),
         Provider<NotaLocalRepository>.value(value: _notaLocalRepo),
         Provider<UbicacionLocalRepository>.value(value: _ubicacionLocalRepo),
         Provider<RecordatorioLocalRepository>.value(
-            value: _recordatorioLocalRepo),
+          value: _recordatorioLocalRepo,
+        ),
         Provider<InventoryLocalRepository>.value(value: _inventoryLocalRepo),
         Provider<UbicacionApi>(create: (_) => UbicacionApi(_api)),
         Provider<PpclApi>(create: (_) => PpclApi(_api)),
         Provider<PuntoMuestreoApi>(create: (_) => PuntoMuestreoApi(_api)),
         ChangeNotifierProvider<SyncController>.value(value: _syncController),
         ChangeNotifierProvider<NotificationController>.value(
-            value: _notifController),
-        ChangeNotifierProvider<AvisoController>.value(
-            value: _avisoController),
+          value: _notifController,
+        ),
+        ChangeNotifierProvider<AvisoController>.value(value: _avisoController),
       ],
       child: MaterialApp.router(
         title: 'Residencia VDN',

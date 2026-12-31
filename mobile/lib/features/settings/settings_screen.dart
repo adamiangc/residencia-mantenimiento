@@ -2,6 +2,14 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
+
+import '../../data/backup/backup_service.dart';
+
 import '../../core/config/api_config.dart';
 import '../../core/notifications/notification_controller.dart';
 import '../../core/notifications/notification_service.dart';
@@ -26,6 +34,115 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadPermission());
+  }
+
+  Future<void> _exportBackup() async {
+    final backup = context.read<BackupService>();
+    try {
+      final json = await backup.exportJson();
+      final now = DateTime.now();
+      final filename =
+          'residencia_backup_${now.year}'
+          '${now.month.toString().padLeft(2, '0')}'
+          '${now.day.toString().padLeft(2, '0')}_'
+          '${now.hour.toString().padLeft(2, '0')}'
+          '${now.minute.toString().padLeft(2, '0')}.json';
+
+      final bytes = Uint8List.fromList(utf8.encode(json));
+      final path = await FilePicker.platform.saveFile(
+        dialogTitle: 'Guardar backup JSON',
+        fileName: filename,
+        bytes: bytes,
+      );
+      if (path == null || !mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Backup guardado en: $path')));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Error al exportar: $e'),
+          backgroundColor: Theme.of(context).colorScheme.error,
+        ),
+      );
+    }
+  }
+
+  Future<void> _importBackup() async {
+    final backup = context.read<BackupService>();
+    final sync = context.read<SyncController>();
+    final notif = context.read<NotificationController>();
+    final messenger = ScaffoldMessenger.of(context);
+    final errorColor = Theme.of(context).colorScheme.error;
+
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['json'],
+      withData: true,
+    );
+    if (result == null || result.files.isEmpty) return;
+    final file = result.files.first;
+
+    final Uint8List bytes;
+    if (file.bytes != null) {
+      bytes = file.bytes!;
+    } else if (file.path != null) {
+      bytes = await File(file.path!).readAsBytes();
+    } else {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('No se pudo leer el archivo.')),
+      );
+      return;
+    }
+
+    final content = utf8.decode(bytes);
+    if (!mounted) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Importar backup'),
+        content: const Text(
+          'Esto reemplazará TODOS los datos locales actuales '
+          '(mantenimientos, notas, recordatorios, inventario...). '
+          '¿Continuar?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Importar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    try {
+      final res = await backup.importJson(content);
+      await sync.loadLastSyncAt();
+      await notif.loadLastReprogramAt();
+      await notif.reprogram();
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            'Backup importado: ${res.syncRecords} registros, '
+            '${res.outbox} pendientes de sincronizar. '
+            'Cierra y abre la app para ver los cambios en todas las pantallas.',
+          ),
+        ),
+      );
+    } catch (e) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('Error al importar: $e'),
+          backgroundColor: errorColor,
+        ),
+      );
+    }
   }
 
   Future<void> _loadPermission() async {
@@ -137,9 +254,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
     if (!mounted) return;
     setState(() {});
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Servidor actualizado')),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('Servidor actualizado')));
   }
 
   Future<void> _runSync() async {
@@ -155,17 +271,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
     Navigator.of(context, rootNavigator: true).pop();
     final messenger = ScaffoldMessenger.of(context);
     if (result != null) {
-      messenger.showSnackBar(SnackBar(
-        content: Text(
-          'Sincronizado · ${result.appliedServerChanges} cambios servidor · '
-          '${result.pushedChanges} enviados · ${result.conflicts} conflictos',
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            'Sincronizado · ${result.appliedServerChanges} cambios servidor · '
+            '${result.pushedChanges} enviados · ${result.conflicts} conflictos',
+          ),
         ),
-      ));
+      );
     } else {
-      messenger.showSnackBar(SnackBar(
-        content: Text('No se pudo sincronizar: ${ctrl.lastError ?? "error"}'),
-        backgroundColor: Theme.of(context).colorScheme.error,
-      ));
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('No se pudo sincronizar: ${ctrl.lastError ?? "error"}'),
+          backgroundColor: Theme.of(context).colorScheme.error,
+        ),
+      );
     }
   }
 
@@ -297,8 +417,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     _permissionGranted == null
                         ? 'Comprobando…'
                         : _permissionGranted == true
-                            ? 'Concedido'
-                            : 'Denegado',
+                        ? 'Concedido'
+                        : 'Denegado',
                   ),
                   trailing: _permissionGranted == true
                       ? null
@@ -335,6 +455,34 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         )
                       : null,
                   onTap: notif.reprogramming ? null : notif.reprogram,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 24),
+          const _SectionHeader(title: 'Backup'),
+          Card(
+            margin: EdgeInsets.zero,
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.save_alt_outlined),
+                  title: const Text('Exportar backup JSON'),
+                  subtitle: const Text(
+                    'Guarda todo el almacén local en un archivo',
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: _exportBackup,
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.restore_outlined),
+                  title: const Text('Importar backup JSON'),
+                  subtitle: const Text(
+                    'Reemplaza el almacén local por un backup',
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: _importBackup,
                 ),
               ],
             ),
@@ -386,8 +534,9 @@ class _UserCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final initial =
-        user.usuario.isNotEmpty ? user.usuario[0].toUpperCase() : '?';
+    final initial = user.usuario.isNotEmpty
+        ? user.usuario[0].toUpperCase()
+        : '?';
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -412,8 +561,9 @@ class _UserCard extends StatelessWidget {
                 children: [
                   Text(
                     user.nombre,
-                    style: theme.textTheme.titleMedium
-                        ?.copyWith(fontWeight: FontWeight.w600),
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
