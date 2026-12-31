@@ -1,6 +1,8 @@
+import 'dart:io';
+
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
-import 'package:drift_flutter/drift_flutter.dart';
+import 'package:path_provider/path_provider.dart';
 
 part 'app_database.g.dart';
 
@@ -50,8 +52,19 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.memory() : super(NativeDatabase.memory());
 
   /// Base de datos persistente para la app real.
-  factory AppDatabase.production() =>
-      AppDatabase(driftDatabase(name: 'residencia_local'));
+  ///
+  /// Se usa LazyDatabase + NativeDatabase en el isolate principal (no
+  /// `driftDatabase()`/createInBackground) porque en algunos dispositivos
+  /// el background isolate se cuelga al reabrir la app tras un kill.
+  factory AppDatabase.production() {
+    return AppDatabase(
+      LazyDatabase(() async {
+        final dir = await getApplicationDocumentsDirectory();
+        final file = File('${dir.path}/residencia_local.sqlite');
+        return NativeDatabase(file);
+      }),
+    );
+  }
 
   @override
   int get schemaVersion => 1;

@@ -14,6 +14,14 @@ class PagedResult<T> {
   bool get hasMore => page * pageSize < total;
 }
 
+/// Convierte 0/1 (SQLite) o bool (JSON) a bool. Evita el fallo de
+/// `as bool` cuando el sync serializa columnas INTEGER.
+bool _asBool(dynamic v) {
+  if (v is bool) return v;
+  if (v is int) return v != 0;
+  return false;
+}
+
 class MantenimientoDto {
   final String uuid;
   final String ubicacionUuid;
@@ -51,23 +59,22 @@ class MantenimientoDto {
     required this.fechaModificacion,
   });
 
-  factory MantenimientoDto.fromJson(Map<String, dynamic> j) =>
-      MantenimientoDto(
-        uuid: (j['uuid'] ?? '') as String,
-        ubicacionUuid: (j['ubicacionUuid'] ?? '') as String,
-        descripcion: (j['descripcion'] ?? '') as String,
-        fecha: j['fecha'] as String?,
-        fechaProgramada: j['fechaProgramada'] as String?,
-        tecnico: j['tecnico'] as String?,
-        urgente: (j['urgente'] ?? false) as bool,
-        estado: (j['estado'] ?? '') as String,
-        tipo: (j['tipo'] ?? '') as String,
-        categoria: j['categoria'] as String?,
-        recordatorioUuid: j['recordatorioUuid'] as String?,
-        finalizadoDesde: j['finalizadoDesde'] as String?,
-        motivoRechazo: j['motivoRechazo'] as String?,
-        pausadoHasta: j['pausadoHasta'] as String?,
-        fechaCreacion: (j['fechaCreacion'] ?? '') as String,
-        fechaModificacion: (j['fechaModificacion'] ?? '') as String,
-      );
+  factory MantenimientoDto.fromJson(Map<String, dynamic> j) => MantenimientoDto(
+    uuid: (j['uuid'] ?? '') as String,
+    ubicacionUuid: (j['ubicacionUuid'] ?? '') as String,
+    descripcion: (j['descripcion'] ?? '') as String,
+    fecha: j['fecha'] as String?,
+    fechaProgramada: j['fechaProgramada'] as String?,
+    tecnico: j['tecnico'] as String?,
+    urgente: _asBool(j['urgente']),
+    estado: (j['estado'] ?? '') as String,
+    tipo: (j['tipo'] ?? '') as String,
+    categoria: j['categoria'] as String?,
+    recordatorioUuid: j['recordatorioUuid'] as String?,
+    finalizadoDesde: j['finalizadoDesde'] as String?,
+    motivoRechazo: j['motivoRechazo'] as String?,
+    pausadoHasta: j['pausadoHasta'] as String?,
+    fechaCreacion: (j['fechaCreacion'] ?? '') as String,
+    fechaModificacion: (j['fechaModificacion'] ?? '') as String,
+  );
 }

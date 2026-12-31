@@ -1,3 +1,9 @@
+bool _asBool(dynamic v) {
+  if (v is bool) return v;
+  if (v is int) return v != 0;
+  return false;
+}
+
 class ProductoDto {
   final String uuid;
   final String codigo;
@@ -20,15 +26,15 @@ class ProductoDto {
   });
 
   factory ProductoDto.fromJson(Map<String, dynamic> j) => ProductoDto(
-        uuid: (j['uuid'] ?? '') as String,
-        codigo: (j['codigo'] ?? '') as String,
-        descripcion: (j['descripcion'] ?? '') as String,
-        stock: (j['stock'] as num?)?.toInt() ?? 0,
-        minimo: (j['minimo'] as num?)?.toInt() ?? 0,
-        bajoMinimo: (j['bajoMinimo'] ?? false) as bool,
-        fechaCreacion: (j['fechaCreacion'] ?? '') as String,
-        fechaModificacion: (j['fechaModificacion'] ?? '') as String,
-      );
+    uuid: (j['uuid'] ?? '') as String,
+    codigo: (j['codigo'] ?? '') as String,
+    descripcion: (j['descripcion'] ?? '') as String,
+    stock: (j['stock'] as num?)?.toInt() ?? 0,
+    minimo: (j['minimo'] as num?)?.toInt() ?? 0,
+    bajoMinimo: _asBool(j['bajoMinimo']),
+    fechaCreacion: (j['fechaCreacion'] ?? '') as String,
+    fechaModificacion: (j['fechaModificacion'] ?? '') as String,
+  );
 }
 
 class RepuestoDto {
@@ -53,13 +59,13 @@ class RepuestoDto {
   });
 
   factory RepuestoDto.fromJson(Map<String, dynamic> j) => RepuestoDto(
-        uuid: (j['uuid'] ?? '') as String,
-        codigo: (j['codigo'] ?? '') as String,
-        nombre: (j['nombre'] ?? '') as String,
-        stock: (j['stock'] as num?)?.toInt() ?? 0,
-        minimo: (j['minimo'] as num?)?.toInt() ?? 0,
-        bajoMinimo: (j['bajoMinimo'] ?? false) as bool,
-        fechaCreacion: (j['fechaCreacion'] ?? '') as String,
-        fechaModificacion: (j['fechaModificacion'] ?? '') as String,
-      );
+    uuid: (j['uuid'] ?? '') as String,
+    codigo: (j['codigo'] ?? '') as String,
+    nombre: (j['nombre'] ?? '') as String,
+    stock: (j['stock'] as num?)?.toInt() ?? 0,
+    minimo: (j['minimo'] as num?)?.toInt() ?? 0,
+    bajoMinimo: (j['bajoMinimo'] ?? false) as bool,
+    fechaCreacion: (j['fechaCreacion'] ?? '') as String,
+    fechaModificacion: (j['fechaModificacion'] ?? '') as String,
+  );
 }
