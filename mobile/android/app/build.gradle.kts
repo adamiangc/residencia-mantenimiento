@@ -41,13 +41,20 @@ android {
         }
     }
 
-    buildTypes {
-        release {
-            signingConfig = signingConfigs.getByName("release")
-            isMinifyEnabled = false
-            isShrinkResources = false
-        }
+   buildTypes {
+    debug {
+        // Firma automática para desarrollo y permite depuración (run-as)
+        signingConfig = signingConfigs.getByName("debug")
+        isDebuggable = true
     }
+    release {
+        // Tu configuración intacta para producción
+        signingConfig = signingConfigs.getByName("release")
+        isMinifyEnabled = false
+        isShrinkResources = false
+    }
+}
+
 }
 
 kotlin {

@@ -18,6 +18,29 @@
       "type": "dotnet",
       "request": "launch",
       "projectPath": "${workspaceFolder}/tests/Residencia.Api.Tests/Residencia.Api.Tests.csproj"
+    },
+    {
+      "name": "Móvil - Desarrollo (DEBUG)",
+      "type": "dart",
+      "request": "launch",
+      "cwd": "${workspaceFolder}/mobile",
+      "flutterMode": "debug"
+    },
+    {
+      "name": "Móvil - Producción (RELEASE)",
+      "type": "dart",
+      "request": "launch",
+      "cwd": "${workspaceFolder}/mobile",
+      "flutterMode": "release"
+    }
+  ],
+  "compounds": [
+    {
+      "name": "API + Móvil (DEBUG)",
+      "configurations": [
+        "API (Residencia.Api)",
+        "Móvil - Desarrollo (DEBUG)"
+      ]
     }
   ]
 }
