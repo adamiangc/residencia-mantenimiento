@@ -2,8 +2,6 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../data/backup/backup_service.dart';
-
 import '../core/avisos/aviso_controller.dart';
 import '../core/http/api_client.dart';
 import '../core/notifications/notification_controller.dart';
@@ -11,7 +9,8 @@ import '../core/notifications/notification_service.dart';
 import '../core/theme/app_theme.dart';
 import '../data/auth/auth_api.dart';
 import '../data/auth/auth_service.dart';
-import '../data/dashboard/dashboard_api.dart';
+import '../data/backup/backup_service.dart';
+import '../data/dashboard/dashboard_local_repository.dart';
 import '../data/inventory/inventory_local_repository.dart';
 import '../data/local/local_sync_holder.dart';
 import '../data/maintenance/maintenance_local_repository.dart';
@@ -57,6 +56,14 @@ class _ResidenciaAppState extends State<ResidenciaApp> {
       RecordatorioLocalRepository(_localSync.store);
   late final InventoryLocalRepository _inventoryLocalRepo =
       InventoryLocalRepository(_localSync.store);
+
+  late final DashboardLocalRepository _dashboardLocalRepo =
+      DashboardLocalRepository(
+        mantenimientos: _maintenanceLocalRepo,
+        recordatorios: _recordatorioLocalRepo,
+        inventario: _inventoryLocalRepo,
+        ubicaciones: _ubicacionLocalRepo,
+      );
 
   late final SyncService _syncService = SyncService(
     client: SyncClient(http: _api),
@@ -114,7 +121,7 @@ class _ResidenciaAppState extends State<ResidenciaApp> {
         Provider<NotificationService>.value(value: widget.notificationService),
         Provider<AuthApi>(create: (_) => AuthApi(_api)),
         Provider<BackupService>.value(value: _backupService),
-        Provider<DashboardApi>(create: (_) => DashboardApi(_api)),
+        Provider<DashboardLocalRepository>.value(value: _dashboardLocalRepo),
         Provider<MaintenanceLocalRepository>.value(
           value: _maintenanceLocalRepo,
         ),
