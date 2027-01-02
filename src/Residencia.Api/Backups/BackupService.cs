@@ -95,6 +95,7 @@ public sealed class BackupService : IBackupService
             }
 
             _logger.LogInformation("Backup creado: {Nombre}", nombre);
+            PurgeOldBackups();
             return nombre;
         }
         catch
@@ -106,6 +107,8 @@ public sealed class BackupService : IBackupService
         {
             try { Directory.Delete(tempDir, recursive: true); } catch { }
         }
+
+
     }
 
     // ==================================================================
@@ -213,6 +216,30 @@ public sealed class BackupService : IBackupService
             {
                 Thread.Sleep(delayMs);
             }
+        }
+    }
+
+    private const int MaxBackups = 20;
+
+    private void PurgeOldBackups()
+    {
+        try
+        {
+            var normales = List()
+                .Where(b => !b.Nombre.StartsWith("residencia_antes_restore_",
+                    StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(b => b.FechaUtc)
+                .ToList();
+
+            foreach (var old in normales.Skip(MaxBackups))
+            {
+                TryDelete(Path.Combine(_backupDir, old.Nombre));
+                _logger.LogInformation("Backup antiguo purgado: {Nombre}", old.Nombre);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Error purgando backups antiguos");
         }
     }
 }
