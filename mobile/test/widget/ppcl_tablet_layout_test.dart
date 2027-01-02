@@ -3,13 +3,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'package:residencia_mobile/data/maintenance/maintenance_models.dart';
-import 'package:residencia_mobile/data/ppcl/ppcl_api.dart';
+import 'package:residencia_mobile/data/ppcl/ppcl_local_repository.dart';
 import 'package:residencia_mobile/data/ppcl/ppcl_models.dart';
-import 'package:residencia_mobile/data/puntos_muestreo/punto_muestreo_api.dart';
+import 'package:residencia_mobile/data/puntos_muestreo/punto_muestreo_local_repository.dart';
 import 'package:residencia_mobile/data/puntos_muestreo/punto_muestreo_models.dart';
 import 'package:residencia_mobile/features/ppcl/ppcl_tablet_layout.dart';
 
-class _FakePpclApi implements PpclApi {
+class _FakePpclRepo implements PpclLocalRepository {
   List<PpclRecordDto> items = const [];
   Future<PpclRecordDto> Function(String slug, String uuid)? onGet;
 
@@ -31,12 +31,12 @@ class _FakePpclApi implements PpclApi {
 
   @override
   Future<PpclRecordDto> create(
-          String slug, Map<String, dynamic> payload) async =>
+          String slug, Map<String, dynamic> data) async =>
       _rec('nuevo');
 
   @override
   Future<PpclRecordDto> update(
-          String slug, String uuid, Map<String, dynamic> payload) async =>
+          String slug, String uuid, Map<String, dynamic> data) async =>
       _rec(uuid);
 
   @override
@@ -44,25 +44,16 @@ class _FakePpclApi implements PpclApi {
       throw UnimplementedError();
 }
 
-class _FakePuntoMuestreoApi implements PuntoMuestreoApi {
+class _FakePuntoMuestreoRepo implements PuntoMuestreoLocalRepository {
   @override
-  Future<PagedResult<PuntoMuestreoDto>> list({
-    int page = 1,
-    int pageSize = 200,
-    String? search,
-  }) async =>
-      const PagedResult(
-          items: [
-            PuntoMuestreoDto(
-              uuid: 'pm-1',
-              nombre: 'Punto habitación 205',
-              fechaCreacion: '2026-12-01T00:00:00Z',
-              fechaModificacion: '2026-12-01T00:00:00Z',
-            ),
-          ],
-          page: 1,
-          pageSize: 200,
-          total: 1);
+  Future<List<PuntoMuestreoDto>> list() async => const [
+        PuntoMuestreoDto(
+          uuid: 'pm-1',
+          nombre: 'Punto habitación 205',
+          fechaCreacion: '2026-12-01T00:00:00Z',
+          fechaModificacion: '2026-12-01T00:00:00Z',
+        ),
+      ];
 }
 
 PpclRecordDto _rec(String uuid, {String fecha = '2026-12-20'}) =>
@@ -80,11 +71,12 @@ PpclRecordDto _rec(String uuid, {String fecha = '2026-12-20'}) =>
       fechaModificacion: '2026-12-01T00:00:00Z',
     );
 
-Widget _wrap(PpclApi api) {
+Widget _wrap(PpclLocalRepository repo) {
   return MultiProvider(
     providers: [
-      Provider<PpclApi>.value(value: api),
-      Provider<PuntoMuestreoApi>.value(value: _FakePuntoMuestreoApi()),
+      Provider<PpclLocalRepository>.value(value: repo),
+      Provider<PuntoMuestreoLocalRepository>.value(
+          value: _FakePuntoMuestreoRepo()),
     ],
     child: const MaterialApp(home: PpclTabletLayout()),
   );
@@ -97,9 +89,9 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    final api = _FakePpclApi()..items = [_rec('a', fecha: '2026-12-20')];
+    final repo = _FakePpclRepo()..items = [_rec('a', fecha: '2026-12-20')];
 
-    await tester.pumpWidget(_wrap(api));
+    await tester.pumpWidget(_wrap(repo));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('2026-12-20'), findsWidgets);
@@ -118,11 +110,11 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    final api = _FakePpclApi()
+    final repo = _FakePpclRepo()
       ..items = [_rec('a')]
       ..onGet = (_, _) async => _rec('a');
 
-    await tester.pumpWidget(_wrap(api));
+    await tester.pumpWidget(_wrap(repo));
     await tester.pumpAndSettle();
 
     await tester.tap(find.textContaining('2026-12-20').first);
@@ -137,9 +129,9 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    final api = _FakePpclApi()..items = [_rec('a')];
+    final repo = _FakePpclRepo()..items = [_rec('a')];
 
-    await tester.pumpWidget(_wrap(api));
+    await tester.pumpWidget(_wrap(repo));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byType(FloatingActionButton));
@@ -153,9 +145,9 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    final api = _FakePpclApi()..items = [_rec('a')];
+    final repo = _FakePpclRepo()..items = [_rec('a')];
 
-    await tester.pumpWidget(_wrap(api));
+    await tester.pumpWidget(_wrap(repo));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('2026-12-20'), findsWidgets);

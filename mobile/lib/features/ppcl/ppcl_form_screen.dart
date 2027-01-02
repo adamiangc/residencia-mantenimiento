@@ -4,10 +4,10 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../../data/ppcl/ppcl_api.dart';
+import '../../data/ppcl/ppcl_local_repository.dart';
 import '../../data/ppcl/ppcl_models.dart';
 import '../../data/ppcl/ppcl_semaforo.dart';
-import '../../data/puntos_muestreo/punto_muestreo_api.dart';
+import '../../data/puntos_muestreo/punto_muestreo_local_repository.dart';
 import '../../data/puntos_muestreo/punto_muestreo_models.dart';
 
 class PpclFormScreen extends StatefulWidget {
@@ -77,11 +77,11 @@ class _PpclFormScreenState extends State<PpclFormScreen> {
   Future<void> _loadAll() async {
     if (_needsPuntosMuestreo) {
       try {
-        final api = context.read<PuntoMuestreoApi>();
-        final res = await api.list();
+        final api = context.read<PuntoMuestreoLocalRepository>();
+        final items = await api.list();
         if (!mounted) return;
         setState(() {
-          _puntosMuestreo = res.items;
+          _puntosMuestreo = items;
           _puntosError = null;
         });
       } catch (e) {
@@ -98,7 +98,7 @@ class _PpclFormScreenState extends State<PpclFormScreen> {
       _error = null;
     });
     try {
-      final api = context.read<PpclApi>();
+      final api = context.read<PpclLocalRepository>();
       final r = await api.getByUuid(widget.slug, widget.uuid!);
       if (!mounted) return;
       for (final f in _fields) {
@@ -155,7 +155,7 @@ class _PpclFormScreenState extends State<PpclFormScreen> {
     if (_submitting || _saving) return;
     setState(() => _saving = true);
     try {
-      final api = context.read<PpclApi>();
+      final api = context.read<PpclLocalRepository>();
       await api.update(widget.slug, widget.uuid!, _buildPayload());
       if (!mounted) return;
       setState(() {
@@ -180,7 +180,8 @@ class _PpclFormScreenState extends State<PpclFormScreen> {
       lastDate: DateTime(now.year + 5),
     );
     if (d != null && mounted) {
-      final s = '${d.year.toString().padLeft(4, '0')}-'
+      final s =
+          '${d.year.toString().padLeft(4, '0')}-'
           '${d.month.toString().padLeft(2, '0')}-'
           '${d.day.toString().padLeft(2, '0')}';
       ctrl.text = s;
@@ -217,7 +218,7 @@ class _PpclFormScreenState extends State<PpclFormScreen> {
       _submitError = null;
     });
     try {
-      final api = context.read<PpclApi>();
+      final api = context.read<PpclLocalRepository>();
       final payload = _buildPayload();
       if (_isEdit) {
         await api.update(widget.slug, widget.uuid!, payload);
@@ -260,8 +261,10 @@ class _PpclFormScreenState extends State<PpclFormScreen> {
     if (_dirty) {
       return const Padding(
         padding: EdgeInsets.symmetric(horizontal: 8, vertical: 14),
-        child: Text('Sin guardar',
-            style: TextStyle(fontSize: 12, fontStyle: FontStyle.italic)),
+        child: Text(
+          'Sin guardar',
+          style: TextStyle(fontSize: 12, fontStyle: FontStyle.italic),
+        ),
       );
     }
     if (_lastSavedAt != null) {
@@ -294,8 +297,9 @@ class _PpclFormScreenState extends State<PpclFormScreen> {
                     Expanded(
                       child: Text(
                         title,
-                        style: theme.textTheme.titleMedium
-                            ?.copyWith(fontWeight: FontWeight.w600),
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -330,8 +334,9 @@ class _PpclFormScreenState extends State<PpclFormScreen> {
         ],
       ),
       body: _buildBody(),
-      bottomNavigationBar:
-          (_loading || _error != null) ? null : _buildBottomBar(),
+      bottomNavigationBar: (_loading || _error != null)
+          ? null
+          : _buildBottomBar(),
     );
   }
 
@@ -360,8 +365,9 @@ class _PpclFormScreenState extends State<PpclFormScreen> {
             Text(
               error.toString(),
               textAlign: TextAlign.center,
-              style: theme.textTheme.bodySmall
-                  ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
             const SizedBox(height: 16),
             FilledButton.icon(
@@ -394,14 +400,17 @@ class _PpclFormScreenState extends State<PpclFormScreen> {
                 ),
                 child: Row(
                   children: [
-                    Icon(Icons.error_outline,
-                        color: theme.colorScheme.onErrorContainer),
+                    Icon(
+                      Icons.error_outline,
+                      color: theme.colorScheme.onErrorContainer,
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         _submitError!,
                         style: TextStyle(
-                            color: theme.colorScheme.onErrorContainer),
+                          color: theme.colorScheme.onErrorContainer,
+                        ),
                       ),
                     ),
                   ],
@@ -487,7 +496,9 @@ class _PpclFormScreenState extends State<PpclFormScreen> {
           prefixIcon: const Icon(Icons.event_outlined),
           border: const OutlineInputBorder(),
           helperText: helperText,
-          helperStyle: helperColor == null ? null : TextStyle(color: helperColor),
+          helperStyle: helperColor == null
+              ? null
+              : TextStyle(color: helperColor),
           suffixIcon: IconButton(
             tooltip: 'Elegir fecha',
             icon: const Icon(Icons.calendar_month_outlined),
@@ -582,10 +593,12 @@ class _PpclFormScreenState extends State<PpclFormScreen> {
     }
 
     final items = (puntos ?? const <PuntoMuestreoDto>[])
-        .map((p) => DropdownMenuItem<String>(
-              value: p.uuid,
-              child: Text(p.nombre, overflow: TextOverflow.ellipsis),
-            ))
+        .map(
+          (p) => DropdownMenuItem<String>(
+            value: p.uuid,
+            child: Text(p.nombre, overflow: TextOverflow.ellipsis),
+          ),
+        )
         .toList();
 
     final currentVal = ctrl.text.trim();
@@ -594,8 +607,10 @@ class _PpclFormScreenState extends State<PpclFormScreen> {
         0,
         DropdownMenuItem<String>(
           value: currentVal,
-          child: Text('(desconocido) $currentVal',
-              overflow: TextOverflow.ellipsis),
+          child: Text(
+            '(desconocido) $currentVal',
+            overflow: TextOverflow.ellipsis,
+          ),
         ),
       );
     }

@@ -3,11 +3,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'package:residencia_mobile/data/maintenance/maintenance_models.dart';
-import 'package:residencia_mobile/data/ppcl/ppcl_api.dart';
+import 'package:residencia_mobile/data/ppcl/ppcl_local_repository.dart';
 import 'package:residencia_mobile/data/ppcl/ppcl_models.dart';
 import 'package:residencia_mobile/features/ppcl/ppcl_screen.dart';
 
-class _FakePpclApi implements PpclApi {
+class _FakePpclRepo implements PpclLocalRepository {
   Future<PagedResult<PpclRecordDto>> Function(
           String slug, String? mes, int page)?
       handler;
@@ -40,12 +40,12 @@ class _FakePpclApi implements PpclApi {
       throw UnimplementedError();
 
   @override
-  Future<PpclRecordDto> create(String slug, Map<String, dynamic> payload) =>
+  Future<PpclRecordDto> create(String slug, Map<String, dynamic> data) =>
       throw UnimplementedError();
 
   @override
   Future<PpclRecordDto> update(
-          String slug, String uuid, Map<String, dynamic> payload) =>
+          String slug, String uuid, Map<String, dynamic> data) =>
       throw UnimplementedError();
 }
 
@@ -61,9 +61,9 @@ PpclRecordDto _rec(String uuid, {String? fecha}) => PpclRecordDto(
       fechaModificacion: '2026-12-01T00:00:00Z',
     );
 
-Widget _wrap(PpclApi api) {
-  return Provider<PpclApi>.value(
-    value: api,
+Widget _wrap(PpclLocalRepository repo) {
+  return Provider<PpclLocalRepository>.value(
+    value: repo,
     child: const MaterialApp(home: PpclScreen()),
   );
 }
@@ -76,11 +76,11 @@ String _currentMes() {
 
 void main() {
   testWidgets('muestra las 9 tabs, selector de mes y FAB', (tester) async {
-    final api = _FakePpclApi();
-    api.handler = (_, _, _) async =>
+    final repo = _FakePpclRepo();
+    repo.handler = (_, _, _) async =>
         const PagedResult(items: [], page: 1, pageSize: 20, total: 0);
 
-    await tester.pumpWidget(_wrap(api));
+    await tester.pumpWidget(_wrap(repo));
     await tester.pumpAndSettle();
 
     for (final t in ppclTablas) {
@@ -93,27 +93,27 @@ void main() {
   });
 
   testWidgets('carga la primera tabla con el mes actual', (tester) async {
-    final api = _FakePpclApi();
-    api.handler = (_, _, _) async =>
+    final repo = _FakePpclRepo();
+    repo.handler = (_, _, _) async =>
         const PagedResult(items: [], page: 1, pageSize: 20, total: 0);
 
-    await tester.pumpWidget(_wrap(api));
+    await tester.pumpWidget(_wrap(repo));
     await tester.pumpAndSettle();
 
-    expect(api.slugCalls, contains('puntos-terminales'));
-    expect(api.mesCalls, contains(_currentMes()));
+    expect(repo.slugCalls, contains('puntos-terminales'));
+    expect(repo.mesCalls, contains(_currentMes()));
   });
 
   testWidgets('muestra registros del tab activo', (tester) async {
-    final api = _FakePpclApi();
-    api.handler = (_, _, _) async => PagedResult(
+    final repo = _FakePpclRepo();
+    repo.handler = (_, _, _) async => PagedResult(
           items: [_rec('a', fecha: '2026-12-20')],
           page: 1,
           pageSize: 20,
           total: 1,
         );
 
-    await tester.pumpWidget(_wrap(api));
+    await tester.pumpWidget(_wrap(repo));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('2026-12-20'), findsWidgets);
@@ -122,37 +122,37 @@ void main() {
   });
 
   testWidgets('cambiar de mes recarga con el nuevo mes', (tester) async {
-    final api = _FakePpclApi();
-    api.handler = (_, _, _) async =>
+    final repo = _FakePpclRepo();
+    repo.handler = (_, _, _) async =>
         const PagedResult(items: [], page: 1, pageSize: 20, total: 0);
 
-    await tester.pumpWidget(_wrap(api));
+    await tester.pumpWidget(_wrap(repo));
     await tester.pumpAndSettle();
-    final mesInicial = api.mesCalls.first;
+    final mesInicial = repo.mesCalls.first;
 
     await tester.tap(find.byIcon(Icons.chevron_left));
     await tester.pumpAndSettle();
 
-    expect(api.mesCalls.length, greaterThan(1));
-    expect(api.mesCalls.last, isNot(mesInicial));
+    expect(repo.mesCalls.length, greaterThan(1));
+    expect(repo.mesCalls.last, isNot(mesInicial));
   });
 
   testWidgets('estado vacío si no hay registros', (tester) async {
-    final api = _FakePpclApi();
-    api.handler = (_, _, _) async =>
+    final repo = _FakePpclRepo();
+    repo.handler = (_, _, _) async =>
         const PagedResult(items: [], page: 1, pageSize: 20, total: 0);
 
-    await tester.pumpWidget(_wrap(api));
+    await tester.pumpWidget(_wrap(repo));
     await tester.pumpAndSettle();
 
     expect(find.text('Sin registros este mes'), findsOneWidget);
   });
 
-  testWidgets('estado de error si la API falla', (tester) async {
-    final api = _FakePpclApi();
-    api.handler = (_, _, _) async => throw Exception('boom');
+  testWidgets('estado de error si el repo falla', (tester) async {
+    final repo = _FakePpclRepo();
+    repo.handler = (_, _, _) async => throw Exception('boom');
 
-    await tester.pumpWidget(_wrap(api));
+    await tester.pumpWidget(_wrap(repo));
     await tester.pumpAndSettle();
 
     expect(find.text('No se pudo cargar'), findsOneWidget);
@@ -160,13 +160,13 @@ void main() {
   });
 
   testWidgets('exportar mes muestra dialog con formato @@', (tester) async {
-    final api = _FakePpclApi();
-    api.handler = (_, _, _) async =>
+    final repo = _FakePpclRepo();
+    repo.handler = (_, _, _) async =>
         const PagedResult(items: [], page: 1, pageSize: 20, total: 0);
-    api.onGetMes =
+    repo.onGetMes =
         (mes) async => PpclMesAgregado(mes: mes, porTabla: const {});
 
-    await tester.pumpWidget(_wrap(api));
+    await tester.pumpWidget(_wrap(repo));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byIcon(Icons.file_download_outlined));

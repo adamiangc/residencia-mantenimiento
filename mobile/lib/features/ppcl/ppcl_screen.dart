@@ -7,7 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:printing/printing.dart';
 import 'package:provider/provider.dart';
 
-import '../../data/ppcl/ppcl_api.dart';
+import '../../data/ppcl/ppcl_local_repository.dart';
 import '../../data/ppcl/ppcl_models.dart';
 import 'ppcl_chuleta_pdf.dart';
 
@@ -117,8 +117,8 @@ class _PpclScreenState extends State<PpclScreen>
     if (_exporting) return;
     setState(() => _exporting = true);
     try {
-      final api = context.read<PpclApi>();
-      final agg = await api.getMes(_mesSlug);
+      final repo = context.read<PpclLocalRepository>();
+      final agg = await repo.getMes(_mesSlug);
 
       final registros = <Map<String, dynamic>>[];
       agg.porTabla.forEach((tabla, list) {
@@ -138,7 +138,8 @@ class _PpclScreenState extends State<PpclScreen>
       };
       final jsonBody = jsonEncode(payload);
       final hash = sha256.convert(utf8.encode(jsonBody)).toString();
-      final txt = '''@@JSON_START@@
+      final txt =
+          '''@@JSON_START@@
 @@SCHEMA_VERSION:1.0@@
 @@SHA256:$hash@@
 $jsonBody
@@ -150,9 +151,8 @@ $jsonBody
     } catch (e) {
       if (!mounted) return;
       setState(() => _exporting = false);
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        SnackBar(content: Text('No se pudo exportar: $e')),
-      );
+      ScaffoldMessenger.maybeOf(context)
+          ?.showSnackBar(SnackBar(content: Text('No se pudo exportar: $e')));
     }
   }
 
@@ -197,8 +197,8 @@ $jsonBody
     if (_printing) return;
     setState(() => _printing = true);
     try {
-      final api = context.read<PpclApi>();
-      final agg = await api.getMes(_mesSlug);
+      final repo = context.read<PpclLocalRepository>();
+      final agg = await repo.getMes(_mesSlug);
 
       final data = <(String, List<PpclRecordDto>)>[];
       for (final t in ppclTablas) {
@@ -217,41 +217,41 @@ $jsonBody
     } catch (e) {
       if (!mounted) return;
       setState(() => _printing = false);
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        SnackBar(content: Text('No se pudo generar el PDF: $e')),
-      );
+      ScaffoldMessenger.maybeOf(
+        context,
+      )?.showSnackBar(SnackBar(content: Text('No se pudo generar el PDF: $e')));
     }
   }
 
   List<Widget> _appBarActions() => [
-        IconButton(
-          tooltip: 'Mes actual',
-          onPressed: _goToday,
-          icon: const Icon(Icons.today),
-        ),
-        IconButton(
-          tooltip: 'Chuleta PDF',
-          onPressed: _printing ? null : _openChuleta,
-          icon: _printing
-              ? const SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Icon(Icons.picture_as_pdf_outlined),
-        ),
-        IconButton(
-          tooltip: 'Exportar mes (TXT)',
-          onPressed: _exporting ? null : _exportMonth,
-          icon: _exporting
-              ? const SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Icon(Icons.file_download_outlined),
-        ),
-      ];
+    IconButton(
+      tooltip: 'Mes actual',
+      onPressed: _goToday,
+      icon: const Icon(Icons.today),
+    ),
+    IconButton(
+      tooltip: 'Chuleta PDF',
+      onPressed: _printing ? null : _openChuleta,
+      icon: _printing
+          ? const SizedBox(
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : const Icon(Icons.picture_as_pdf_outlined),
+    ),
+    IconButton(
+      tooltip: 'Exportar mes (TXT)',
+      onPressed: _exporting ? null : _exportMonth,
+      icon: _exporting
+          ? const SizedBox(
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : const Icon(Icons.file_download_outlined),
+    ),
+  ];
 
   Widget _buildMesRow({required bool withActions}) {
     final theme = Theme.of(context);
@@ -266,8 +266,9 @@ $jsonBody
           child: Text(
             _monthLabel(_mes),
             textAlign: TextAlign.center,
-            style: theme.textTheme.titleMedium
-                ?.copyWith(fontWeight: FontWeight.w600),
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
             overflow: TextOverflow.ellipsis,
           ),
         ),
@@ -282,25 +283,23 @@ $jsonBody
   }
 
   Widget _buildTabs() => TabBar(
-        controller: _tabController,
-        isScrollable: true,
-        tabs: [
-          for (final t in ppclTablas) Tab(text: t.label),
-        ],
-      );
+    controller: _tabController,
+    isScrollable: true,
+    tabs: [for (final t in ppclTablas) Tab(text: t.label)],
+  );
 
   Widget _buildTabBarView() => TabBarView(
-        controller: _tabController,
-        children: [
-          for (final t in ppclTablas)
-            _PpclTabContent(
-              key: ValueKey('${t.slug}-$_mesSlug-$_reloadKey'),
-              slug: t.slug,
-              mes: _mesSlug,
-              onTapRecord: (item) => _openEdit(t.slug, item),
-            ),
-        ],
-      );
+    controller: _tabController,
+    children: [
+      for (final t in ppclTablas)
+        _PpclTabContent(
+          key: ValueKey('${t.slug}-$_mesSlug-$_reloadKey'),
+          slug: t.slug,
+          mes: _mesSlug,
+          onTapRecord: (item) => _openEdit(t.slug, item),
+        ),
+    ],
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -316,7 +315,8 @@ $jsonBody
                 Expanded(
                   child: _PpclTabContent(
                     key: ValueKey(
-                        '$slug-$_mesSlug-$_reloadKey-${widget.refreshTrigger}'),
+                      '$slug-$_mesSlug-$_reloadKey-${widget.refreshTrigger}',
+                    ),
                     slug: slug,
                     mes: _mesSlug,
                     onTapRecord: (item) => _openEdit(slug, item),
@@ -347,10 +347,7 @@ $jsonBody
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(104),
           child: Column(
-            children: [
-              _buildMesRow(withActions: false),
-              _buildTabs(),
-            ],
+            children: [_buildMesRow(withActions: false), _buildTabs()],
           ),
         ),
       ),
@@ -365,8 +362,18 @@ $jsonBody
 
   static String _monthLabel(DateTime d) {
     const meses = [
-      'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
-      'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre',
+      'enero',
+      'febrero',
+      'marzo',
+      'abril',
+      'mayo',
+      'junio',
+      'julio',
+      'agosto',
+      'septiembre',
+      'octubre',
+      'noviembre',
+      'diciembre',
     ];
     return '${meses[d.month - 1]} ${d.year}';
   }
@@ -429,8 +436,8 @@ class _PpclTabContentState extends State<_PpclTabContent>
 
   Future<void> _loadPage(int page) async {
     try {
-      final api = context.read<PpclApi>();
-      final res = await api.listByTabla(
+      final repo = context.read<PpclLocalRepository>();
+      final res = await repo.listByTabla(
         widget.slug,
         mes: widget.mes,
         page: page,
@@ -534,7 +541,8 @@ class _PpclRecordCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    final fecha = item.datos['Fecha']?.toString() ??
+    final fecha =
+        item.datos['Fecha']?.toString() ??
         item.datos['fecha']?.toString() ??
         item.fechaCreacion;
 
@@ -558,14 +566,17 @@ class _PpclRecordCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Icon(Icons.water_drop_outlined,
-                      color: theme.colorScheme.primary),
+                  Icon(
+                    Icons.water_drop_outlined,
+                    color: theme.colorScheme.primary,
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       fecha.isEmpty ? '(Sin fecha)' : fecha,
-                      style: theme.textTheme.titleSmall
-                          ?.copyWith(fontWeight: FontWeight.w600),
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ],
@@ -574,8 +585,9 @@ class _PpclRecordCard extends StatelessWidget {
                 const SizedBox(height: 6),
                 Text(
                   pares.join(' · '),
-                  style: theme.textTheme.bodySmall
-                      ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -609,8 +621,9 @@ class _ErrorView extends StatelessWidget {
             Text(
               error.toString(),
               textAlign: TextAlign.center,
-              style: theme.textTheme.bodySmall
-                  ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
             const SizedBox(height: 16),
             FilledButton.icon(
@@ -638,22 +651,27 @@ class _EmptyView extends StatelessWidget {
         physics: const AlwaysScrollableScrollPhysics(),
         children: [
           const SizedBox(height: 100),
-          Icon(Icons.water_drop_outlined,
-              size: 64, color: theme.colorScheme.onSurfaceVariant),
+          Icon(
+            Icons.water_drop_outlined,
+            size: 64,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
           const SizedBox(height: 8),
           Center(
             child: Text(
               'Sin registros este mes',
-              style: theme.textTheme.titleMedium
-                  ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              style: theme.textTheme.titleMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
           ),
           const SizedBox(height: 4),
           Center(
             child: Text(
               'Cambia de mes o crea un registro',
-              style: theme.textTheme.bodySmall
-                  ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
           ),
         ],

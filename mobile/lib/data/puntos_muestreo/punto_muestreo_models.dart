@@ -12,9 +12,10 @@ class PuntoMuestreoDto {
   });
 
   factory PuntoMuestreoDto.fromJson(Map<String, dynamic> j) => PuntoMuestreoDto(
-        uuid: (j['uuid'] ?? '') as String,
-        nombre: (j['nombre'] ?? '') as String,
-        fechaCreacion: (j['fechaCreacion'] ?? '') as String,
-        fechaModificacion: (j['fechaModificacion'] ?? '') as String,
-      );
+    uuid: (j['uuid'] ?? j['Uuid'] ?? '') as String,
+    nombre: (j['nombre'] ?? j['Nombre'] ?? '') as String,
+    fechaCreacion: (j['fechaCreacion'] ?? j['fechaCreacion'] ?? '') as String,
+    fechaModificacion:
+        (j['fechaModificacion'] ?? j['fechaModificacion'] ?? '') as String,
+  );
 }

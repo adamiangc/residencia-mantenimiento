@@ -23,6 +23,9 @@ import '../data/sync/sync_controller.dart';
 import '../data/sync/sync_service.dart';
 import '../data/ubicaciones/ubicacion_api.dart';
 import '../data/ubicaciones/ubicacion_local_repository.dart';
+import '../data/ppcl/ppcl_local_repository.dart';
+import '../data/puntos_muestreo/punto_muestreo_local_repository.dart';
+
 import 'router.dart';
 
 class ResidenciaApp extends StatefulWidget {
@@ -56,6 +59,11 @@ class _ResidenciaAppState extends State<ResidenciaApp> {
       RecordatorioLocalRepository(_localSync.store);
   late final InventoryLocalRepository _inventoryLocalRepo =
       InventoryLocalRepository(_localSync.store);
+  late final PpclLocalRepository _ppclLocalRepo = PpclLocalRepository(
+    _localSync.store,
+  );
+  late final PuntoMuestreoLocalRepository _puntoMuestreoLocalRepo =
+      PuntoMuestreoLocalRepository(_localSync.store);
 
   late final DashboardLocalRepository _dashboardLocalRepo =
       DashboardLocalRepository(
@@ -134,6 +142,10 @@ class _ResidenciaAppState extends State<ResidenciaApp> {
         Provider<UbicacionApi>(create: (_) => UbicacionApi(_api)),
         Provider<PpclApi>(create: (_) => PpclApi(_api)),
         Provider<PuntoMuestreoApi>(create: (_) => PuntoMuestreoApi(_api)),
+        Provider<PpclLocalRepository>.value(value: _ppclLocalRepo),
+        Provider<PuntoMuestreoLocalRepository>.value(
+          value: _puntoMuestreoLocalRepo,
+        ),
         ChangeNotifierProvider<SyncController>.value(value: _syncController),
         ChangeNotifierProvider<NotificationController>.value(
           value: _notifController,
