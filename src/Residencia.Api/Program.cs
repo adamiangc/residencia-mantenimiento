@@ -15,9 +15,10 @@ using Residencia.Api.Sync;
 using QuestPDF.Infrastructure;
 using Residencia.Api.Maintenance;
 using Serilog;
-using Residencia.Api.Maintenance;
+
 
 QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
+QuestPDF.Settings.UseSystemFonts = true;   // ← asignación, no llamada // ← nueva línea
 
 var builder = WebApplication.CreateBuilder(args);
 

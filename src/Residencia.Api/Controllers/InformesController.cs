@@ -21,12 +21,46 @@ public sealed class InformesController : ControllerBase
             $"mantenimientos_{DateTime.UtcNow:yyyyMMdd}.pdf");
     }
 
+    [HttpGet("preventivos")]
+    public async Task<IActionResult> Preventivos(
+        [FromQuery] string? inicio, [FromQuery] string? fin, CancellationToken ct)
+    {
+        var bytes = await _reports.PreventivosAsync(inicio, fin, ct);
+        return File(bytes, "application/pdf",
+            $"preventivos_{DateTime.UtcNow:yyyyMMdd}.pdf");
+    }
+
+    [HttpGet("incidencias")]
+    public async Task<IActionResult> Incidencias(
+        [FromQuery] string? inicio, [FromQuery] string? fin, CancellationToken ct)
+    {
+        var bytes = await _reports.IncidenciasAsync(inicio, fin, ct);
+        return File(bytes, "application/pdf",
+            $"incidencias_{DateTime.UtcNow:yyyyMMdd}.pdf");
+    }
+
     [HttpGet("inventario")]
     public async Task<IActionResult> Inventario(CancellationToken ct)
     {
         var bytes = await _reports.InventarioAsync(ct);
         return File(bytes, "application/pdf",
             $"inventario_{DateTime.UtcNow:yyyyMMdd}.pdf");
+    }
+
+    [HttpGet("ubicaciones")]
+    public async Task<IActionResult> Ubicaciones(CancellationToken ct)
+    {
+        var bytes = await _reports.UbicacionesAsync(ct);
+        return File(bytes, "application/pdf",
+            $"ubicaciones_{DateTime.UtcNow:yyyyMMdd}.pdf");
+    }
+
+    [HttpGet("contactos")]
+    public async Task<IActionResult> Contactos(CancellationToken ct)
+    {
+        var bytes = await _reports.ContactosAsync(ct);
+        return File(bytes, "application/pdf",
+            $"contactos_{DateTime.UtcNow:yyyyMMdd}.pdf");
     }
 
     [HttpGet("ppcl/{mes}")]
