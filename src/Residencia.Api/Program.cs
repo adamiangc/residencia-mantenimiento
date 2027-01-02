@@ -13,6 +13,7 @@ using Residencia.Api.Reports;
 using Residencia.Api.Services;
 using Residencia.Api.Sync;
 using QuestPDF.Infrastructure;
+using Residencia.Api.Maintenance;
 using Serilog;
 
 QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
@@ -28,7 +29,7 @@ builder.Host.UseSerilog((ctx, _, lc) => lc
     .WriteTo.Console()
     .WriteTo.File("logs/api-.log",
         rollingInterval: RollingInterval.Day,
-        retainedFileCountLimit: 14, shared: true));
+        retainedFileCountLimit: 90, shared: true));
 
 builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection(JwtOptions.SectionName));
 
@@ -150,6 +151,7 @@ builder.Services.AddCors(o => o.AddDefaultPolicy(p => p
         "http://localhost:5173", "http://127.0.0.1:5173")
     .AllowAnyHeader().AllowAnyMethod()));
 builder.Services.AddHealthChecks();
+builder.Services.AddHostedService<WalCheckpointService>();
 
 var app = builder.Build();
 
