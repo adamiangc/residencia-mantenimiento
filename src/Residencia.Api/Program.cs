@@ -15,6 +15,7 @@ using Residencia.Api.Sync;
 using QuestPDF.Infrastructure;
 using Residencia.Api.Maintenance;
 using Serilog;
+using Residencia.Api.Maintenance;
 
 QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
 
@@ -58,6 +59,9 @@ builder.Services.AddScoped<INotaRepository, NotaRepository>();
 
 // ---------- 3.7 ----------
 builder.Services.AddScoped<ISyncService, SyncService>();
+// ---------- 3.7 ----------
+builder.Services.AddScoped<ISyncService, SyncService>();
+builder.Services.AddScoped<IMaintenanceService, MaintenanceService>();
 
 // ---------- 3.6a ----------
 builder.Services.AddScoped<IPpclRepository, PpclRepository>();
